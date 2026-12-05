@@ -77,7 +77,8 @@ let cbtTimeLimitSec = 7200;  // batas waktu satu paket (default 2 jam), diatur d
 let cbtSessionSec = 7200;    // batas waktu paket untuk sesi yang sedang berjalan
 let cbtDeadline = 0;         // epoch ms: kapan waktu paket habis
 let cbtTimeLeft = 0;         // detik tersisa (untuk tampilan)
-let cbtExpired = false;      // true = waktu paket habis → jawaban dikunci, tinggal Submit
+let cbtExpired = false;
+let cbtFlagged = new Set(); // indeks soal yang ditandai ragu-ragu di CBT      // true = waktu paket habis → jawaban dikunci, tinggal Submit
 
 // ── Paket soal / kategori: manifest, load, switch ─────────────────────────
 async function loadManifest() {

@@ -27,6 +27,9 @@ function render() {
   }
 
   html += `</main>`;
+  if (quizMode === "biasa") {
+    html += `<button class="scrollTopBtn" id="scrollTopBtn" aria-label="Kembali ke atas" title="Kembali ke atas">${svgIcon("chevron-up")}</button>`;
+  }
   // Simpen posisi scroll sebelum innerHTML diganti — app.innerHTML = html
   // ngganti seluruh subtree, dan browser bisa "lompat" balik ke atas
   // sesaat. Ini salah satu sumber "blink" paling kerasa di Mode Latihan
@@ -127,6 +130,19 @@ function attachHandlers() {
     });
   });
 
+  const cbtFlagBtn = document.getElementById("cbtFlagBtn");
+  if (cbtFlagBtn) cbtFlagBtn.addEventListener("click", () => {
+    if (cbtFlagged.has(currentIdx)) cbtFlagged.delete(currentIdx);
+    else cbtFlagged.add(currentIdx);
+    render();
+  });
+
+  const scrollTopBtn = document.getElementById("scrollTopBtn");
+  if (scrollTopBtn) {
+    scrollTopBtn.classList.toggle("visible", window.scrollY > 420);
+    scrollTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  }
+
   const pkgSwitchBtn = document.getElementById("pkgSwitchBtn");
   if (pkgSwitchBtn) pkgSwitchBtn.addEventListener("click", () => { pickerOpen = true; dropMsg = ""; render(); });
 }
@@ -141,6 +157,7 @@ document.addEventListener("keydown", (e) => {
   if (cbtActive() && tentamenState === "running") {
     if (e.key === "ArrowLeft") { const b = document.getElementById("cbtPrevBtn"); if (b && !b.disabled) b.click(); return; }
     if (e.key === "ArrowRight") { const b = document.getElementById("cbtNextBtn"); if (b && !b.disabled) b.click(); return; }
+    if ((e.key || "").toLowerCase() === "f") { const b = document.getElementById("cbtFlagBtn"); if (b) b.click(); return; }
   }
   if (quizMode === "tentamen" && tentamenState === "running") {
     if (e.key === "Enter" && qPhase !== "answering" && !cbtActive()) {
@@ -172,4 +189,8 @@ async function boot() {
 
   render();
 }
+window.addEventListener("scroll", () => {
+  const btn = document.getElementById("scrollTopBtn");
+  if (btn) btn.classList.toggle("visible", window.scrollY > 420);
+}, { passive: true });
 boot();

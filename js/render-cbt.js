@@ -115,8 +115,10 @@ function renderCbtRunning() {
   html += `
     <div class="cbtNavRow">
       <button class="cbtArrow iconBtn" id="cbtPrevBtn" aria-label="Sebelumnya" title="Sebelumnya" ${currentIdx === 0 ? "disabled" : ""}>${svgIcon("chevron-left")} <span class="lbl">Sebelumnya</span></button>
+      <button class="cbtArrow cbtFlagBtn${cbtFlagged.has(currentIdx) ? " flagged" : ""}" id="cbtFlagBtn" aria-pressed="${cbtFlagged.has(currentIdx)}" title="Tandai ragu-ragu (F)">${svgIcon("warning")} <span>${cbtFlagged.has(currentIdx) ? "Ditandai Ragu" : "Ragu-ragu"}</span></button>
       <button class="cbtArrow iconBtn" id="cbtNextBtn" aria-label="Berikutnya" title="Berikutnya" ${currentIdx >= total - 1 ? "disabled" : ""}><span class="lbl">Berikutnya</span> ${svgIcon("chevron-right")}</button>
     </div>
+    <div class="kbdHintBar">Pintasan: <kbd>A</kbd>–<kbd>E</kbd> / <kbd>1</kbd>–<kbd>5</kbd> pilih · <kbd>←</kbd> <kbd>→</kbd> pindah · <kbd>F</kbd> ragu-ragu</div>
   </div><aside class="cbtSideCol">
     <div class="cbtTopBar">
       <div class="cbtTimer${!cbtExpired && cbtTimeLeft <= 60 ? " urgent" : ""}${cbtExpired ? " expired" : ""}" id="cbtTimerCard">
@@ -129,8 +131,8 @@ function renderCbtRunning() {
     <div class="cbtGridHead"><span class="v2hide">Daftar soal</span><span class="mono" id="cbtCountText">${cbtAnsweredCount()}/${total}<span class="v2hide"> dijawab</span></span></div>
     <div class="cbtGrid" id="cbtGrid">`;
   for (let i = 0; i < total; i++) {
-    const cls = (cbtIsAnswered(i) ? " done" : "") + (i === currentIdx ? " current" : "");
-    html += `<button class="cbtNum${cls}" data-cbt-idx="${i}" aria-label="Soal ${i + 1}${cbtIsAnswered(i) ? ", sudah dijawab" : ""}">${i + 1}</button>`;
+    const cls = (cbtIsAnswered(i) ? " done" : "") + (cbtFlagged.has(i) ? " flagged" : "") + (i === currentIdx ? " current" : "");
+    html += `<button class="cbtNum${cls}" data-cbt-idx="${i}" aria-label="Soal ${i + 1}${cbtIsAnswered(i) ? ", sudah dijawab" : ""}${cbtFlagged.has(i) ? ", ragu-ragu" : ""}">${i + 1}</button>`;
   }
   html += `</div>`;
   html += `<div class="cbtSubmitSlot" id="cbtSubmitSlot">${cbtSubmitSlotHtml()}</div>`;
@@ -167,6 +169,7 @@ function cbtStartSession(qs) {
   cbtDeadline = Date.now() + cbtSessionSec * 1000;
   cbtTimeLeft = cbtSessionSec;
   cbtExpired = false;
+  cbtFlagged = new Set();
   qPhase = "answering";
   tentamenState = "running";
   tentamenFadeKey = null;
