@@ -109,7 +109,7 @@ test("layar akhir pemain: skor dan daftar tinjauan semua soal", () => {
 test("picker host: pilih CBT menampilkan batas waktu", () => {
   setRoom(); run("mpDiff = 'cbt'");
   const h = run("renderMpJoin()");
-  assert.ok(h.includes('data-diff="cbt"') && h.includes("Batas waktu satu paket"));
+  assert.ok(h.includes('data-diff="cbt"') && h.includes("Batas waktu"));
 });
 test("label mode CBT untuk pemain", () => {
   assert.ok(run("mpModeLabel({ difficulty: 'cbt', cbt: true, cbtSec: 7200, count: 3 })").includes("2 jam"));

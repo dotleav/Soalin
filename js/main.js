@@ -16,6 +16,9 @@ function render() {
   }
 
   let html = renderHeaderZone();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    html += `<div class="offlineBar">Offline — kuis tersimpan tetap bisa dipakai</div>`;
+  }
   html += `<main class="wrap">`;
 
   if (quizMode === "biasa") {
@@ -206,6 +209,8 @@ async function boot() {
 
   render();
 }
+window.addEventListener("online", render);
+window.addEventListener("offline", render);
 window.addEventListener("scroll", () => {
   const btn = document.getElementById("scrollTopBtn");
   if (btn) btn.classList.toggle("visible", window.scrollY > 420);

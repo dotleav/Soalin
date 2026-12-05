@@ -322,3 +322,21 @@
 .scrollTopBtn:hover {
   border-color: var(--accent);
 }
+
+/* 9. Offline Bar & Image Zoom Affordance */
+.offlineBar {
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px 12px;
+}
+.qImg, .exImg {
+  cursor: zoom-in;
+}
+.imgZoomImg {
+  transition: transform 0.08s ease-out;
+  touch-action: none;
+}

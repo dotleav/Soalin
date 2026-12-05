@@ -18,6 +18,7 @@ function saveBiasa() {
     localStorage.setItem(currentLsKey(), JSON.stringify({
       shuffleOn: biasaShuffleOn,
       answersMap: biasaAnswersMap,
+      typeFilter: biasaTypeFilter,
     }));
   } catch { /* quota exceeded — abaikan diam-diam */ }
 }

@@ -9,6 +9,21 @@ const ALLOWED = [
   "http://localhost:5500",
   "http://127.0.0.1:5500",
 ];
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQ = 30;
+const ipHits = new Map();
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const hits = (ipHits.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (hits.length >= RATE_MAX_REQ) return false;
+  hits.push(now);
+  ipHits.set(ip, hits);
+  if (ipHits.size > 500) {
+    for (const [k, v] of ipHits) if (!v.length || now - v[v.length - 1] >= RATE_WINDOW_MS) ipHits.delete(k);
+  }
+  return true;
+}
 
 async function callClassaiWithRetry(apiKey, payload) {
   let lastRes = null;
@@ -42,7 +57,10 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
 
-    const { system = "", user = "", maxTokens = 4000 } = await req.json().catch(() => ({}));
+    const ip = req.headers.get("cf-connecting-ip") || "unknown";
+    if (!checkRateLimit(ip)) return json({ error: "Terlalu banyak permintaan, tunggu sebentar." }, 429);
+
+    const { system = "", user = "", maxTokens = 4000, stream = false } = await req.json().catch(() => ({}));
     if (typeof user !== "string" || !user.trim() || user.length > 60000 || typeof system !== "string") {
       return json({ error: "Input tidak valid atau terlalu panjang." }, 400);
     }
@@ -53,7 +71,14 @@ export default {
         messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: user }],
         max_tokens: Math.min(Number(maxTokens) || 4000, 8000),
         temperature: 0.2,
+        ...(stream ? { stream: true } : {}),
       });
+      if (stream && r.ok && r.body) {
+        return new Response(r.body, {
+          status: 200,
+          headers: { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+        });
+      }
       const data = await r.json().catch(() => ({}));
       if (!r.ok) return json({ error: data?.error?.message || `Router AI error ${r.status}` }, 502);
       return json({ text: data?.choices?.[0]?.message?.content || "" });

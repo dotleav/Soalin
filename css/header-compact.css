@@ -33,6 +33,4 @@ body.p5 h1.pkgTitleActive, body.doksli h1.pkgTitleActive { letter-spacing: 0.02e
 .tracker .sub { white-space: nowrap !important; }
 /* Angka benar/salah tetap terbaca di header merah (Doksli) dan pink (SxF): chip putih kecil */
 body.sxf .tracker .sub, body.doksli .tracker .sub { background: #fff; padding: 1px 6px; border-radius: 999px; }
-/* Folder ganti paket di KANAN judul (urutan visual; DOM tetap) */
-h1.pkgTitleActive { order: 1 !important; }
-.pkgSwitchBtn { order: 2 !important; margin-left: 4px !important; }
+.pkgSwitchBtn { margin-left: 4px !important; }
