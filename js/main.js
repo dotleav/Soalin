@@ -122,6 +122,23 @@ function attachHandlers() {
   const restartTentamenBtn = document.getElementById("restartTentamenBtn");
   if (restartTentamenBtn) restartTentamenBtn.addEventListener("click", handleResetTentamen);
 
+  const retryWrongBtn = document.getElementById("retryWrongTentamenBtn");
+  if (retryWrongBtn) retryWrongBtn.addEventListener("click", () => {
+    const wrongQs = tentamenQuestions.filter((_, i) => !tentamenIsCorrect(i));
+    if (!wrongQs.length) return;
+    if (cbtActive()) { cbtStartSession(wrongQs); return; }
+    tentamenQuestions = wrongQs;
+    tentamenAnswers = new Array(wrongQs.length).fill(null);
+    currentIdx = 0;
+    timeLeft = DIFFICULTY_CONFIG[tentamenDifficulty].timerSeconds;
+    qPhase = "answering";
+    tentamenState = "running";
+    tentamenFadeKey = null;
+    render();
+    startTentamenTimerLoop();
+    window.scrollTo(0, 0);
+  });
+
   app.querySelectorAll(".typeFilterChip[data-type-filter]").forEach(btn => {
     btn.addEventListener("click", () => {
       biasaTypeFilter = btn.dataset.typeFilter || "all";

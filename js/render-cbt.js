@@ -118,7 +118,7 @@ function renderCbtRunning() {
       <button class="cbtArrow cbtFlagBtn${cbtFlagged.has(currentIdx) ? " flagged" : ""}" id="cbtFlagBtn" aria-pressed="${cbtFlagged.has(currentIdx)}" title="Tandai ragu-ragu (F)">${svgIcon("warning")} <span>${cbtFlagged.has(currentIdx) ? "Ditandai Ragu" : "Ragu-ragu"}</span></button>
       <button class="cbtArrow iconBtn" id="cbtNextBtn" aria-label="Berikutnya" title="Berikutnya" ${currentIdx >= total - 1 ? "disabled" : ""}><span class="lbl">Berikutnya</span> ${svgIcon("chevron-right")}</button>
     </div>
-    <div class="kbdHintBar">Pintasan: <kbd>A</kbd>–<kbd>E</kbd> / <kbd>1</kbd>–<kbd>5</kbd> pilih · <kbd>←</kbd> <kbd>→</kbd> pindah · <kbd>F</kbd> ragu-ragu</div>
+    <div class="kbdHintBar">A–E / 1–5 pilih · ← → pindah · F ragu-ragu</div>
   </div><aside class="cbtSideCol">
     <div class="cbtTopBar">
       <div class="cbtTimer${!cbtExpired && cbtTimeLeft <= 60 ? " urgent" : ""}${cbtExpired ? " expired" : ""}" id="cbtTimerCard">

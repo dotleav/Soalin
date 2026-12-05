@@ -168,7 +168,11 @@ function renderTentamenResults() {
     </div>
   `;
 
-  html += `<button class="restartBtn iconBtn" id="restartTentamenBtn" title="Ulangi" aria-label="Ulangi">${svgIcon("reset")} <span class="lbl">Ulangi</span></button>`;
+  const wrongCount = tentamenQuestions.filter((_, i) => !tentamenIsCorrect(i)).length;
+  html += `<div class="resultActionsRow">
+    <button class="restartBtn iconBtn" id="restartTentamenBtn" title="Ulangi semua" aria-label="Ulangi semua">${svgIcon("reset")} <span class="lbl">Ulangi Semua</span></button>
+    ${wrongCount > 0 && wrongCount < total ? `<button class="restartBtn retryWrongBtn" id="retryWrongTentamenBtn">${svgIcon("warning")} <span>Ulangi yang Salah (${wrongCount})</span></button>` : ""}
+  </div>`;
 
   html += `<div class="reviewLabel">Detail jawaban:</div>`;
   html += `<div class="reviewList">`;

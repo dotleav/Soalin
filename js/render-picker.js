@@ -36,7 +36,7 @@ function renderSettingsCard() {
       </div>
       ${themeMenuOpen ? `
       <div class="themeModeOptions">
-        <div class="themeGroupLabel">Tampilan Dasar</div>
+        <div class="themeGroupLabel">Standar</div>
         <div class="themeModeOptionsGrid">
           ${THEME_OPTIONS.filter((o) => ["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
             <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
@@ -45,7 +45,7 @@ function renderSettingsCard() {
             </button>
           `).join("")}
         </div>
-        <div class="themeGroupLabel">Tema Karakter &amp; Skin</div>
+        <div class="themeGroupLabel">Tema Karakter &amp; Meme</div>
         <div class="themeModeOptionsGrid">
           ${THEME_OPTIONS.filter((o) => !["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
             <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
@@ -179,17 +179,15 @@ function renderPickerScreen() {
         ${(activePackage && allQuestions.length) ? `
           <button class="quickActionCard primary" id="pickerContinueBtn">
             <span class="quickActionMeta">
-              <span class="quickActionKicker">Lanjutkan Terakhir</span>
-              <span class="quickActionTitle">${escapeHtml(activePackage.title)}</span>
+              <span class="quickActionTitle">Lanjutin: ${escapeHtml(activePackage.title)}</span>
               <span class="quickActionSub">${allQuestions.filter(q => !q.isBroken && !q.isIsian).length} soal</span>
             </span>
             <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
           </button>` : ""}
         <button class="quickActionCard" id="mpOpenBtn">
           <span class="quickActionMeta">
-            <span class="quickActionKicker">Main Bareng</span>
             <span class="quickActionTitle">${svgIcon("gamepad")} Multiplayer</span>
-            <span class="quickActionSub">Buat room atau gabung kode</span>
+            <span class="quickActionSub">Mabar lewat kode room</span>
           </span>
           <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
         </button>
