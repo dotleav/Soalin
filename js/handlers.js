@@ -38,6 +38,31 @@ function handleAnswerBiasa(qId, letter) {
   biasaAnswersMap[qId] = letter;
   saveBiasa();
   playSound(!!q && letter === q.answer);
+
+  // Partial DOM update: perbarui kartu yang dijawab + tracker tanpa mengganti seluruh app.innerHTML
+  const cardEl = app.querySelector(`.qCard[data-qid="${CSS.escape(qId)}"]`);
+  if (cardEl && q) {
+    const qNumEl = cardEl.querySelector(".qNum");
+    const qNum = qNumEl ? parseInt(qNumEl.textContent, 10) || 1 : 1;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = renderQuestionCard(q, qNum, letter, true).trim();
+    const newCard = tmp.firstElementChild;
+    if (newCard) {
+      cardEl.replaceWith(newCard);
+      const quizzableAll = allQuestions.filter(x => !x.isBroken && !x.isIsian);
+      const totalQ = quizzableAll.length;
+      const answeredCount = quizzableAll.filter(x => biasaAnswersMap[x.id] !== undefined && biasaAnswersMap[x.id] !== null).length;
+      const correctCount = quizzableAll.filter(x => biasaAnswersMap[x.id] === x.answer).length;
+      const trackerCount = app.querySelector(".tracker .count");
+      const trackerSub = app.querySelector(".tracker .sub");
+      if (trackerCount) trackerCount.textContent = `${answeredCount}/${totalQ}`;
+      if (trackerSub) trackerSub.innerHTML = `<span class="ok">${correctCount}</span>/<span class="bad">${answeredCount - correctCount}</span>`;
+      const fill = app.querySelector(".progressFill");
+      if (fill && totalQ > 0) fill.style.width = `${Math.round((answeredCount / totalQ) * 100)}%`;
+      if (answeredCount === totalQ && totalQ > 0) render();
+      return;
+    }
+  }
   render();
 }
 // Soal isian tidak dinilai benar/salah lewat pencocokan teks — jawaban apa pun
