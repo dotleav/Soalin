@@ -1,6 +1,6 @@
 // Zoom modal: klik .optZoom, .qImg, atau .exImg -> wheel/double-click zoom + drag pan, Esc tutup.
 (function () {
-  let layer = null, img = null, scale = 1, tx = 0, ty = 0, drag = null;
+  let layer = null, img = null, scale = 1, tx = 0, ty = 0, drag = null, pinch = null;
 
   function applyTransform() {
     if (!img) return;
@@ -66,6 +66,25 @@
       drag = null;
       applyTransform();
       if (moved) img.dataset.justDragged = "1";
+    });
+
+    const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    layer.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        drag = null;
+        pinch = { dist: touchDist(e.touches), startScale: scale };
+      }
+    }, { passive: true });
+    layer.addEventListener("touchmove", (e) => {
+      if (pinch && e.touches.length === 2) {
+        e.preventDefault();
+        scale = Math.min(4, Math.max(1, pinch.startScale * (touchDist(e.touches) / (pinch.dist || 1))));
+        if (scale === 1) { tx = 0; ty = 0; }
+        applyTransform();
+      }
+    }, { passive: false });
+    layer.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinch = null;
     });
 
     layer.addEventListener("click", (e) => {

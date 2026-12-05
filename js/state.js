@@ -293,6 +293,72 @@ function initBiasa() {
     biasaShuffleOn = !!saved.shuffleOn;
     biasaAnswersMap = saved.answersMap || {};
   }
+  biasaTypeFilter = (saved && saved.typeFilter) || "all";
   biasaVisibleCount = LOAD_BATCH;
   biasaLoaded = true;
+}
+
+// ── Backup / Restore progres + kuis custom (.json) ────────────────────────
+function blobToDataUrl(blob) {
+  return new Promise((res) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => res(null);
+    r.readAsDataURL(blob);
+  });
+}
+function dataUrlToBlob(url) {
+  const [head, b64] = String(url || "").split(",");
+  const mime = (head.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+  const bin = atob(b64 || "");
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: mime });
+}
+async function exportBackupJson() {
+  const ls = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("soalin")) ls[k] = localStorage.getItem(k);
+  }
+  const customs = [];
+  for (const meta of customQuizzes) {
+    const full = await loadCustomFull(meta.id);
+    if (!full) continue;
+    const blobs = {};
+    for (const [bk, bv] of Object.entries(full.blobs || {})) {
+      if (bv instanceof Blob) blobs[bk] = await blobToDataUrl(bv);
+    }
+    customs.push({ ...full, blobs });
+  }
+  const payload = { v: 1, exportedAt: new Date().toISOString(), ls, customs };
+  const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `soalin-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+async function importBackupJson(file) {
+  if (!file) return;
+  const data = JSON.parse(await file.text());
+  if (!data || typeof data !== "object" || (!data.ls && !data.customs)) {
+    throw new Error("Format backup tidak valid.");
+  }
+  for (const [k, v] of Object.entries(data.ls || {})) {
+    if (k.startsWith("soalin") && typeof v === "string") localStorage.setItem(k, v);
+  }
+  for (const rec of data.customs || []) {
+    if (!rec?.id || !Array.isArray(rec.questions)) continue;
+    const blobs = {};
+    for (const [bk, bv] of Object.entries(rec.blobs || {})) {
+      if (typeof bv === "string" && bv.startsWith("data:")) blobs[bk] = dataUrlToBlob(bv);
+    }
+    await idb("readwrite", (st) => st.put({ ...rec, blobs }, "cq:" + rec.id));
+  }
+  await loadCustom();
+  await saveCustomIndex();
+  initBiasa();
+  dropMsg = `[ok] Backup dipulihkan (${(data.customs || []).length} kuis custom).`;
+  render();
 }

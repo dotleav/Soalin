@@ -174,6 +174,7 @@ function cbtStartSession(qs) {
   tentamenState = "running";
   tentamenFadeKey = null;
   render();
+  acquireWakeLock();
   startCbtTimerLoop();
 }
 function startCbtTimerLoop() {

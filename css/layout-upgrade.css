@@ -340,3 +340,16 @@
   transition: transform 0.08s ease-out;
   touch-action: none;
 }
+
+/* 10. Backup Row */
+.backupRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+}
+.backupRow .atBulkBtn {
+  cursor: pointer;
+}

@@ -68,6 +68,11 @@ function renderSettingsCard() {
         <span class="volumeVal mono" id="volumeVal">${volPct}%</span>
       </div>
       ${renderAnswertoneCard()}
+      <div class="backupRow">
+        <button type="button" class="atBulkBtn" id="exportBackupBtn">Export Backup</button>
+        <label class="atBulkBtn" for="importBackupInput">Import Backup</label>
+        <input type="file" id="importBackupInput" accept=".json,application/json" hidden>
+      </div>
     </div>
   `;
 }
@@ -336,6 +341,17 @@ function attachPickerHandlers() {
       themeMenuOpen = false;
       render();
     });
+  });
+
+  const exportBtn = document.getElementById("exportBackupBtn");
+  if (exportBtn) exportBtn.addEventListener("click", () => exportBackupJson());
+  const importInput = document.getElementById("importBackupInput");
+  if (importInput) importInput.addEventListener("change", async () => {
+    const f = importInput.files && importInput.files[0];
+    importInput.value = "";
+    if (!f) return;
+    try { await importBackupJson(f); }
+    catch (err) { alert("Gagal memulihkan backup: " + err.message); }
   });
 
   const volumeSlider = document.getElementById("volumeSlider");

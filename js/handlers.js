@@ -79,9 +79,28 @@ function handleAnswerIsian(qId, text) {
 }
 
 // ── Mode Tentamen: handlers ──────────────────────────────────────────────
+let _wakeLock = null;
+async function acquireWakeLock() {
+  try {
+    if (navigator.wakeLock && !_wakeLock) {
+      _wakeLock = await navigator.wakeLock.request("screen");
+      _wakeLock.addEventListener("release", () => { _wakeLock = null; });
+    }
+  } catch { /* tidak didukung / tab background */ }
+}
+function releaseWakeLock() {
+  if (_wakeLock) { _wakeLock.release().catch(() => {}); _wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && quizMode === "tentamen" && tentamenState === "running") {
+    acquireWakeLock();
+  }
+});
+
 function stopTentamenTimerLoop() {
   tentamenReviewIdx = null;
   tentamenReviewListOpen = false;
+  releaseWakeLock();
   if (tentamenTimerHandle) { clearInterval(tentamenTimerHandle); tentamenTimerHandle = null; }
   if (tentamenAdvanceHandle) { clearTimeout(tentamenAdvanceHandle); tentamenAdvanceHandle = null; }
 }
@@ -140,6 +159,7 @@ function handleStartTentamen() {
   qPhase = "answering";
   tentamenState = "running";
   render();
+  acquireWakeLock();
   startTentamenTimerLoop();
 }
 function handleResetTentamen() {
