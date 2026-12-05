@@ -52,8 +52,8 @@ function renderHeaderZone() {
             <span class="arrow">${svgIcon("chevron-up")}</span>
           </button>
           <button class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>
-          <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Default</button>
-          <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Modes</button>
+          <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Latihan</button>
+          <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
           ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button>` : ""}
           ${showReset ? `<button class="resetBtn iconBtn" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
         </div>
@@ -72,7 +72,20 @@ function renderHeaderZone() {
 // ── Render: Mode Latihan ──────────────────────────────────────────────────
 function renderBiasaMode() {
   const allQ = computeBiasaAll();
-  const visible = allQ.slice(0, biasaVisibleCount);
+  const mcqCount = allQ.filter(q => !q.isBroken && !q.isIsian).length;
+  const isianCount = allQ.filter(q => q.isIsian).length;
+  const brokenCount = allQ.filter(q => q.isBroken).length;
+  const typeCount = (mcqCount > 0 ? 1 : 0) + (isianCount > 0 ? 1 : 0) + (brokenCount > 0 ? 1 : 0);
+  if (biasaTypeFilter === "mcq" && mcqCount === 0) biasaTypeFilter = "all";
+  if (biasaTypeFilter === "isian" && isianCount === 0) biasaTypeFilter = "all";
+  if (biasaTypeFilter === "broken" && brokenCount === 0) biasaTypeFilter = "all";
+  const filteredQ = allQ.filter(q => {
+    if (biasaTypeFilter === "mcq") return !q.isBroken && !q.isIsian;
+    if (biasaTypeFilter === "isian") return !!q.isIsian;
+    if (biasaTypeFilter === "broken") return !!q.isBroken;
+    return true;
+  });
+  const visible = filteredQ.slice(0, biasaVisibleCount);
   // Soal rusak & soal isian tidak dihitung di progress tracker (bukan pilihan ganda)
   const quizzableQ = allQ.filter(q => !q.isBroken && !q.isIsian);
   const answeredCount = quizzableQ.filter(q => biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null).length;
@@ -80,8 +93,8 @@ function renderBiasaMode() {
   const totalCount = quizzableQ.length; // hanya soal yang bisa dijawab
   const pct = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0;
   const allDone = answeredCount === totalCount && totalCount > 0;
-  const hasMore = biasaVisibleCount < allQ.length; // load more berdasarkan total semua soal
-  const remaining = allQ.length - visible.length;
+  const hasMore = biasaVisibleCount < filteredQ.length;
+  const remaining = filteredQ.length - visible.length;
 
   let html = `
     <div class="progressCard">
@@ -108,7 +121,16 @@ function renderBiasaMode() {
     `;
   }
 
-  if (allQ.length === 0) {
+  if (typeCount > 1) {
+    html += `<div class="typeFilterBar" role="tablist" aria-label="Filter jenis soal">
+      <button class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
+      ${mcqCount ? `<button class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
+      ${isianCount ? `<button class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
+      ${brokenCount ? `<button class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
+    </div>`;
+  }
+
+  if (filteredQ.length === 0) {
     html += `<div class="empty">Tidak ada soal pada kategori ini.</div>`;
     return html;
   }

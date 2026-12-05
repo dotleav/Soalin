@@ -49,6 +49,8 @@ let biasaLoaded = false;
 let biasaShuffleOn = false;
 let biasaAnswersMap = {}; // id soal -> huruf jawaban
 let biasaVisibleCount = LOAD_BATCH;
+let biasaTypeFilter = "all"; // "all" | "mcq" | "isian" | "broken"
+let pickerSearchQuery = "";
 let shuffleOrderCache = {}; // cache urutan acak, biar stabil selama sesi
 
 // Mode Tentamen — ephemeral, tidak disimpan

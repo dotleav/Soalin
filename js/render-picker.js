@@ -24,14 +24,7 @@ function renderSettingsCard() {
     <div class="settingsCard">
       <div class="sectionLabel">${svgIcon("settings")} Pengaturan</div>
 
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">${svgIcon("gamepad")} Multiplayer</span>
-        </div>
-        <button class="themeModeToggle" id="mpOpenBtn" aria-label="Buka multiplayer">
-          <span class="themeModeChevron">\u203A</span>
-        </button>
-      </div>
+
 
       <div class="settingsRow">
         <div class="settingsRowText">
@@ -43,12 +36,24 @@ function renderSettingsCard() {
       </div>
       ${themeMenuOpen ? `
       <div class="themeModeOptions">
-        ${THEME_OPTIONS.map((o) => `
-          <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
-            <span class="themeModeOptionIcon">${o.icon}</span>
-            <span>${o.label}</span>
-          </button>
-        `).join("")}
+        <div class="themeGroupLabel">Tampilan Dasar</div>
+        <div class="themeModeOptionsGrid">
+          ${THEME_OPTIONS.filter((o) => ["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
+            <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
+              <span class="themeModeOptionIcon">${o.icon}</span>
+              <span>${o.label}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="themeGroupLabel">Tema Karakter &amp; Skin</div>
+        <div class="themeModeOptionsGrid">
+          ${THEME_OPTIONS.filter((o) => !["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
+            <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
+              <span class="themeModeOptionIcon">${o.icon}</span>
+              <span>${o.label}</span>
+            </button>
+          `).join("")}
+        </div>
       </div>` : ""}
 
       <div class="settingsRow settingsRow-noBorder">
@@ -170,6 +175,29 @@ function renderPickerScreen() {
         <h1 class="brandH1">Soalin<span class="brandMark">${svgIcon("brand")}</span></h1>
         <p class="pickerSub">${packageManifest.length ? "Belajar? Kau?" : "Upload file .docx untuk dijadikan kuis."}</p>
       </div>
+      <div class="pickerQuickRow">
+        ${(activePackage && allQuestions.length) ? `
+          <button class="quickActionCard primary" id="pickerContinueBtn">
+            <span class="quickActionMeta">
+              <span class="quickActionKicker">Lanjutkan Terakhir</span>
+              <span class="quickActionTitle">${escapeHtml(activePackage.title)}</span>
+              <span class="quickActionSub">${allQuestions.filter(q => !q.isBroken && !q.isIsian).length} soal</span>
+            </span>
+            <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+          </button>` : ""}
+        <button class="quickActionCard" id="mpOpenBtn">
+          <span class="quickActionMeta">
+            <span class="quickActionKicker">Main Bareng</span>
+            <span class="quickActionTitle">${svgIcon("gamepad")} Multiplayer</span>
+            <span class="quickActionSub">Buat room atau gabung kode</span>
+          </span>
+          <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+        </button>
+      </div>
+      <div class="pkgSearchWrap">
+        <span class="pkgSearchIcon" aria-hidden="true">${svgIcon("folder")}</span>
+        <input type="search" id="pkgSearchInput" class="pkgSearchInput" value="${escapeAttr(pickerSearchQuery)}" placeholder="Cari paket soal atau kategori\u2026" aria-label="Cari paket soal">
+      </div>
       <div class="categoryList">
         ${renderCustomCard()}
   `;
@@ -236,6 +264,41 @@ function attachPickerHandlers() {
   });
   const closeBtn = document.getElementById("pickerCloseBtn");
   if (closeBtn) closeBtn.addEventListener("click", () => { customSelect = null; pickerOpen = false; render(); });
+  const continueBtn = document.getElementById("pickerContinueBtn");
+  if (continueBtn) continueBtn.addEventListener("click", () => { customSelect = null; pickerOpen = false; render(); });
+
+  const pkgSearchInput = document.getElementById("pkgSearchInput");
+  const applyPkgSearch = (raw) => {
+    pickerSearchQuery = raw || "";
+    const q = pickerSearchQuery.trim().toLowerCase();
+    app.querySelectorAll(".categoryGroup").forEach((grp) => {
+      const items = [...grp.querySelectorAll(".packageItem")];
+      if (!items.length) return;
+      let visibleCount = 0;
+      items.forEach((it) => {
+        const match = !q || (it.textContent || "").toLowerCase().includes(q);
+        const row = it.closest(".customRow") || it;
+        row.style.display = match ? "" : "none";
+        if (match) visibleCount++;
+      });
+      const body = grp.querySelector(".categoryBody");
+      const header = grp.querySelector(".categoryHeader");
+      if (header && body) {
+        if (q) {
+          grp.style.display = visibleCount > 0 ? "" : "none";
+          body.classList.toggle("open", visibleCount > 0);
+        } else {
+          grp.style.display = "";
+          const cat = header.dataset.cat;
+          body.classList.toggle("open", expandedCategories.has(cat));
+        }
+      }
+    });
+  };
+  if (pkgSearchInput) {
+    pkgSearchInput.addEventListener("input", () => applyPkgSearch(pkgSearchInput.value));
+    if (pickerSearchQuery) applyPkgSearch(pickerSearchInput.value);
+  }
   attachAnswertoneHandlers();
 
   app.querySelectorAll("[data-del-custom]").forEach((btn) => btn.addEventListener("click", () => deleteCustom(btn.dataset.delCustom)));

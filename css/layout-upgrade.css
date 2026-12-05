@@ -1,0 +1,213 @@
+/* ── Layout & Frontend Upgrade (Desktop 2-Kolom, Picker Action Bar, Filter) ── */
+
+/* 1. Widen workspace when CBT 2-column layout is active on desktop */
+@media (min-width: 960px) {
+  main.wrap:has(.cbtLayout) {
+    max-width: 1120px;
+  }
+  main.wrap:has(.qHasSideImg) {
+    max-width: 920px;
+  }
+}
+
+/* 2. CBT 2-Column Sticky Workspace (>= 960px) */
+.cbtLayout {
+  display: block;
+}
+@media (min-width: 960px) {
+  .cbtLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 20px;
+    align-items: start;
+  }
+  .cbtSideCol {
+    position: sticky;
+    top: 108px;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    box-shadow: var(--shadow-card);
+  }
+  .cbtSideCol .cbtTopBar {
+    margin-bottom: 10px;
+  }
+  .cbtSideCol .cbtTimer {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .cbtSideCol .cbtGrid {
+    max-height: 44vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}
+
+/* 3. Side-by-side layout for image-heavy medical questions (>= 768px) */
+@media (min-width: 768px) {
+  .qCard.qHasSideImg .qSplitGrid {
+    display: grid;
+    grid-template-columns: minmax(220px, 38%) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .qCard.qHasSideImg .qMediaCol {
+    position: sticky;
+    top: 108px;
+  }
+  .qCard.qHasSideImg .qMediaCol .qImg {
+    margin-bottom: 8px;
+  }
+}
+
+/* 2-column option grid when options contain images */
+@media (min-width: 560px) {
+  .options.hasImgOpts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* 4. Picker Screen: Quick Action Bar (Continue + Multiplayer) & Search */
+.pickerQuickRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.quickActionCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.14s, border-color 0.15s, background 0.15s;
+}
+.quickActionCard:hover {
+  border-color: var(--accent);
+  background: var(--card-soft);
+  transform: translateY(-1px);
+}
+.quickActionCard.primary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.quickActionMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.quickActionKicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.quickActionTitle {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quickActionSub {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.quickActionArrow {
+  flex-shrink: 0;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+}
+
+.pkgSearchWrap {
+  position: relative;
+  margin-bottom: 12px;
+}
+.pkgSearchInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px 10px 36px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.pkgSearchInput:focus {
+  border-color: var(--accent);
+}
+.pkgSearchInput::placeholder {
+  color: var(--muted2);
+}
+.pkgSearchIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+/* 5. Grouped Theme Picker inside Settings */
+.themeGroupLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 10px 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.themeModeOptionsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+/* 6. Latihan Question-Type Filter Bar */
+.typeFilterBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.typeFilterChip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.typeFilterChip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.typeFilterChip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -119,9 +119,43 @@ function attachHandlers() {
   const restartTentamenBtn = document.getElementById("restartTentamenBtn");
   if (restartTentamenBtn) restartTentamenBtn.addEventListener("click", handleResetTentamen);
 
+  app.querySelectorAll(".typeFilterChip[data-type-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      biasaTypeFilter = btn.dataset.typeFilter || "all";
+      biasaVisibleCount = LOAD_BATCH;
+      render();
+    });
+  });
+
   const pkgSwitchBtn = document.getElementById("pkgSwitchBtn");
   if (pkgSwitchBtn) pkgSwitchBtn.addEventListener("click", () => { pickerOpen = true; dropMsg = ""; render(); });
 }
+
+// ── Keyboard shortcuts untuk belajar di desktop ───────────────────────────
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (pickerOpen || mpScreen) return;
+
+  if (cbtActive() && tentamenState === "running") {
+    if (e.key === "ArrowLeft") { const b = document.getElementById("cbtPrevBtn"); if (b && !b.disabled) b.click(); return; }
+    if (e.key === "ArrowRight") { const b = document.getElementById("cbtNextBtn"); if (b && !b.disabled) b.click(); return; }
+  }
+  if (quizMode === "tentamen" && tentamenState === "running") {
+    if (e.key === "Enter" && qPhase !== "answering" && !cbtActive()) {
+      const nextBtn = document.getElementById("nextTentamenBtn");
+      if (nextBtn) nextBtn.click();
+      return;
+    }
+    const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
+    const letter = idxMap[(e.key || "").toLowerCase()];
+    if (letter) {
+      const opt = app.querySelector(`.option[data-letter="${letter}"]`);
+      if (opt && !opt.classList.contains("locked")) opt.click();
+    }
+  }
+});
 
 // ── Boot ───────────────────────────────────────────────────────────────────
 async function boot() {
