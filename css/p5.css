@@ -565,11 +565,28 @@
     position: relative;
     font-family: "P5UIBold", "Bebas Neue", sans-serif;
     font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.35;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #fff;
-    padding-bottom: 6px;
-    margin-bottom: 12px;
+    padding-bottom: 9px;
+    margin-bottom: 14px;
+  }
+  body.p5 .atBulkBtn {
+    border-radius: 0;
+    border: 2px solid #353545;
+    background: #0d0d12;
+    color: #fff;
+    font-family: "P5UIBold", "Bebas Neue", sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transform: skewX(-4deg);
+  }
+  body.p5 .atBulkBtn:hover {
+    border-color: #ff0022;
+    background: rgba(255, 0, 34, 0.14);
   }
   body.p5 .sectionLabel::after {
     content: "";
@@ -694,6 +711,118 @@
   body.p5 .p5-ransom .p5rc.p5rc-inv:nth-child(odd)  { transform: rotate(-1.4deg) skewX(-2deg); }
   body.p5 .p5-ransom .p5rc.p5rc-inv:nth-child(even) { transform: rotate(1.2deg) skewX(2deg); }
   body.p5 .p5-ransom .p5rc-space { display: inline-block; width: 0.35em; }
+
+
+  /* ── Asimetri khas Persona 5: potongan sudut polygon + kemiringan terkontrol ── */
+  body.p5 .progressCard {
+    clip-path: polygon(10px 0, calc(100% - 4px) 0, 100% 9px, 100% 100%, 14px 100%, 0 calc(100% - 6px));
+    transform: rotate(-0.55deg);
+    filter: drop-shadow(3px 3px 0 rgba(255, 0, 34, 0.34));
+    box-shadow: none;
+  }
+  body.p5 .settingsCard {
+    clip-path: polygon(0 6px, 12px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 8px) 100%, 4px 100%);
+    transform: rotate(0.45deg);
+    filter: drop-shadow(3px 3px 0 rgba(255, 0, 34, 0.34));
+    box-shadow: none;
+  }
+  body.p5 .customQuizCard,
+  body.p5 .quickActionCard {
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 12px) 100%, 0 100%, 0 5px);
+    filter: drop-shadow(3px 3px 0 rgba(255, 0, 34, 0.32));
+    box-shadow: none;
+  }
+  body.p5 .categoryGroup {
+    filter: drop-shadow(3px 3px 0 rgba(255, 0, 34, 0.30));
+    box-shadow: none;
+  }
+  body.p5 .categoryGroup:nth-child(4n+1) {
+    clip-path: polygon(8px 0, calc(100% - 10px) 0, 100% 8px, 100% 100%, 0 100%, 0 5px);
+    transform: rotate(-0.5deg);
+  }
+  body.p5 .categoryGroup:nth-child(4n+2) {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 14px) 100%, 5px 100%, 0 calc(100% - 3px));
+    transform: rotate(0.55deg);
+  }
+  body.p5 .categoryGroup:nth-child(4n+3) {
+    clip-path: polygon(4px 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 9px), 0 6px);
+    transform: rotate(-0.35deg);
+  }
+  body.p5 .categoryGroup:nth-child(4n) {
+    clip-path: polygon(0 5px, 6px 0, calc(100% - 4px) 0, 100% 8px, 100% 100%, 0 100%);
+    transform: rotate(0.6deg);
+  }
+  body.p5 .qList .qCard {
+    filter: drop-shadow(4px 4px 0 rgba(255, 0, 34, 0.32));
+    box-shadow: none;
+  }
+  body.p5 .qList .qCard:nth-child(4n+1) {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 20px) 100%, 0 100%, 0 5px);
+    transform: rotate(-0.45deg);
+  }
+  body.p5 .qList .qCard:nth-child(4n+2) {
+    clip-path: polygon(14px 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 16px), 0 8px);
+    transform: rotate(0.4deg);
+  }
+  body.p5 .qList .qCard:nth-child(4n+3) {
+    clip-path: polygon(5px 0, calc(100% - 8px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 5px));
+    transform: rotate(-0.25deg);
+  }
+  body.p5 .qList .qCard:nth-child(4n) {
+    clip-path: polygon(0 7px, 9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 14px) 100%, 0 100%);
+    transform: rotate(0.35deg);
+  }
+  body.p5 .doneBanner {
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 18px) 100%, 0 100%, 0 5px);
+    transform: rotate(-0.45deg);
+  }
+  body.p5 .scoreHero {
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 14px) 100%, 0 100%, 0 6px);
+    transform: rotate(-0.4deg);
+  }
+  body.p5 .explanation {
+    clip-path: polygon(8px 0, 100% 0, 100% 100%, 4px 100%, 0 calc(100% - 6px), 0 8px);
+  }
+  body.p5 .options .option:nth-child(5n+1) {
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 12px) 100%, 0 100%, 0 4px);
+    transform: translateX(-3px) rotate(-0.55deg);
+  }
+  body.p5 .options .option:nth-child(5n+2) {
+    clip-path: polygon(0 4px, 5px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 6px) 100%, 3px 100%);
+    transform: translateX(3px) rotate(0.65deg);
+  }
+  body.p5 .options .option:nth-child(5n+3) {
+    clip-path: polygon(4px 0, calc(100% - 3px) 0, 100% 7px, 100% 100%, 10px 100%, 0 calc(100% - 5px));
+    transform: translateX(-2px) rotate(-0.75deg);
+  }
+  body.p5 .options .option:nth-child(5n+4) {
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 5px, 100% 100%, 6px 100%, 0 calc(100% - 3px));
+    transform: translateX(4px) rotate(0.45deg);
+  }
+  body.p5 .options .option:nth-child(5n) {
+    clip-path: polygon(6px 0, 100% 3px, 100% 100%, calc(100% - 4px) 100%, 0 calc(100% - 6px), 0 8px);
+    transform: translateX(-3px) rotate(-0.35deg);
+  }
+  body.p5 .options .option:nth-child(5n+1):hover:not(.locked) { transform: translateX(0px) rotate(-0.55deg); }
+  body.p5 .options .option:nth-child(5n+2):hover:not(.locked) { transform: translateX(6px) rotate(0.65deg); }
+  body.p5 .options .option:nth-child(5n+3):hover:not(.locked) { transform: translateX(1px) rotate(-0.75deg); }
+  body.p5 .options .option:nth-child(5n+4):hover:not(.locked) { transform: translateX(7px) rotate(0.45deg); }
+  body.p5 .options .option:nth-child(5n):hover:not(.locked)   { transform: translateX(0px) rotate(-0.35deg); }
+  body.p5 .pillBtn:nth-child(3n+1) { transform: skewX(-6deg) rotate(-1.2deg); }
+  body.p5 .pillBtn:nth-child(3n+2) { transform: skewX(-5deg) rotate(1.1deg); }
+  body.p5 .pillBtn:nth-child(3n)   { transform: skewX(-7deg) rotate(-0.6deg); }
+  body.p5 .statBox:nth-child(3n+1) {
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 8px) 100%, 0 100%, 0 3px);
+    transform: skewX(-4deg) rotate(-1.1deg);
+  }
+  body.p5 .statBox:nth-child(3n+2) {
+    clip-path: polygon(0 4px, 4px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 5px) 100%, 0 100%);
+    transform: skewX(-4deg) rotate(0.9deg);
+  }
+  body.p5 .statBox:nth-child(3n) {
+    clip-path: polygon(3px 0, calc(100% - 5px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 4px));
+    transform: skewX(-4deg) rotate(-0.6deg);
+  }
 
   * { box-sizing: border-box; }
   body {
