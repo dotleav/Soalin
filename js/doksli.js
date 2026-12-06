@@ -1,4 +1,4 @@
-  // ── Doksli images — defined FIRST so render() can use them safely ──
+  // ── Doksli / Koceng / Capy images — defined FIRST so render() can use them safely ──
   (function() {
     var _imgs = ["./images/theme/doksli/01.jpg",
     "./images/theme/doksli/02.jpg",
@@ -41,6 +41,12 @@
     "./images/theme/doksli/39.jpg",
     "./images/theme/doksli/40.jpg"];
     var _idx = Math.floor(Math.random() * _imgs.length);
+    window._dkThemeName = function() {
+      if (document.body.classList.contains("koceng")) return "koceng";
+      if (document.body.classList.contains("capy")) return "capy";
+      if (document.body.classList.contains("doksli")) return "doksli";
+      return "";
+    };
     window._dkImg = function() {
       const pool = { koceng: ["k", 123], capy: ["c", 90] };
       for (const t in pool) if (document.body.classList.contains(t)) {
@@ -52,39 +58,50 @@
       _idx = (_idx + 1) % _imgs.length;
       return _imgs[_idx];
     };
-    window._dkOn = function() { return document.body.classList.contains("doksli") || document.body.classList.contains("koceng") || document.body.classList.contains("capy"); };
+    window._dkOn = function() { return Boolean(window._dkThemeName()); };
   })();
 
-// ── Stiker soal yang sudah dijawab (dipindah dari main.js) ─────────────
-  // Called after render() whenever in doksli mode
-  // Attaches meme stickers to revealed correct/wrong options
+// ── Stiker soal yang sudah dijawab + stiker hasil ──────────────────────────
   function doksliAttachStickers() {
-    if (!window._dkOn()) return;
+    const activeTheme = window._dkThemeName ? window._dkThemeName() : "";
+    if (!activeTheme) return;
 
-    // Remove existing stickers first
-    document.querySelectorAll(".doksli-sticker").forEach(el => el.remove());
-
-    // querySelectorAll, not querySelector: list-style modes can have several
-    // revealed questions on screen at once, so there can be more than one
-    // .option.correct/.wrong in the document at a time.
     const correctOpts = document.querySelectorAll(".option.correct");
     const wrongOpts   = document.querySelectorAll(".option.wrong");
+    const heroes      = document.querySelectorAll(".scoreHero");
 
     const attach = (opt, corner) => {
+      if (opt.dataset.dkStickerTheme !== activeTheme || !opt.dataset.dkStickerSrc) {
+        opt.dataset.dkStickerTheme = activeTheme;
+        opt.dataset.dkStickerSrc = window._dkImg();
+      }
+      const existing = opt.querySelector(".doksli-sticker");
+      if (existing && existing.getAttribute("src") === opt.dataset.dkStickerSrc && existing.dataset.corner === corner) {
+        return;
+      }
+      if (existing) existing.remove();
       const sticker = document.createElement("img");
       sticker.className = "doksli-sticker";
-      sticker.src = window._dkImg();
+      sticker.src = opt.dataset.dkStickerSrc;
       sticker.setAttribute("aria-hidden", "true");
       sticker.dataset.corner = corner;
       opt.appendChild(sticker);
     };
-    // Adding these <img> elements is itself a mutation inside #app, which the
-    // MutationObserver below watches — without disconnecting first, that
-    // observer re-fires on our own insert and keeps re-attaching forever,
-    // cycling window._dkImg() every cycle (the rapid "changing" look).
+
     if (typeof _doksliMutObs !== "undefined") _doksliMutObs.disconnect();
     correctOpts.forEach(opt => attach(opt, "tr"));
     wrongOpts.forEach(opt => attach(opt, "br"));
+    heroes.forEach(hero => {
+      let resSticker = hero.querySelector(".dk-result-sticker");
+      if (resSticker && resSticker.dataset.dkStickerTheme === activeTheme) return;
+      if (resSticker) resSticker.remove();
+      resSticker = document.createElement("img");
+      resSticker.className = "dk-result-sticker";
+      resSticker.src = window._dkImg();
+      resSticker.dataset.dkStickerTheme = activeTheme;
+      resSticker.setAttribute("aria-hidden", "true");
+      hero.prepend(resSticker);
+    });
     const _dkApp = document.getElementById("app");
     if (typeof _doksliMutObs !== "undefined" && _dkApp) {
       _doksliMutObs.observe(_dkApp, { childList: true, subtree: true });
@@ -100,7 +117,6 @@
       if (!rect) return;
       const headerH = document.querySelector(".headerZone")?.offsetHeight || 56;
       const clearance = rect.top - headerH;
-      // Full opacity when option is 80px+ below header, fade to 0.08 when overlapping
       const opacity = clearance < 80
         ? Math.max(0.08, clearance / 80)
         : 1;
@@ -113,7 +129,6 @@
 
   const _doksliMutObs = new MutationObserver(() => {
     if (window._dkOn()) {
-      // Debounce
       clearTimeout(_doksliMutObs._t);
       _doksliMutObs._t = setTimeout(doksliAttachStickers, 60);
     }
@@ -129,6 +144,6 @@
       clearTimeout(window._doksliThemeT);
       window._doksliThemeT = setTimeout(doksliAttachStickers, 80);
     } else {
-      document.querySelectorAll(".doksli-sticker").forEach(el => el.remove());
+      document.querySelectorAll(".doksli-sticker, .dk-result-sticker").forEach(el => el.remove());
     }
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });

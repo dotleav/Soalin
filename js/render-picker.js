@@ -12,9 +12,9 @@ const THEME_OPTIONS = [
   { value: "darkv2", icon: svgIcon("bulb"), label: "Gelap v2" },
   { value: "lightv2", icon: svgIcon("star"), label: "Terang v2" },
   { value: "p5", icon: '<img src="./favicon.ico" style="width:16px;height:16px;vertical-align:middle;image-rendering:pixelated;">', label: "Persona 5" },
-  { value: "doksli", icon: svgIcon("document"), label: "Dokumen Asli (Doksli)" },
-  { value: "koceng", icon: svgIcon("paw"), label: "Koceng" },
-  { value: "capy", icon: svgIcon("leaf"), label: "Capy Masbro" },
+  { value: "doksli", icon: '<img src="./images/theme/doksli/01.jpg" style="width:18px;height:18px;vertical-align:middle;border-radius:4px;object-fit:cover;">', label: "Dokumen Asli (Doksli)" },
+  { value: "koceng", icon: '<img src="./images/theme/koceng/k001.webp" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;object-fit:cover;">', label: "Koceng" },
+  { value: "capy", icon: '<img src="./images/theme/capy/c001.webp" style="width:18px;height:18px;vertical-align:middle;border-radius:5px;object-fit:cover;">', label: "Capy Masbro" },
   { value: "sxf", icon: '<img src="./images/theme/sxf/notif-anya.png" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;">', label: "Spy x Family" },
 ];
 function renderSettingsCard() {
