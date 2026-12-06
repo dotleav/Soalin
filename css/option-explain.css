@@ -4,16 +4,17 @@
 .optExp {
   display: block;
   border-top: 1px dashed var(--border);
-  padding-top: 6px;
-  font-size: 0.78rem;
-  line-height: 1.6;
+  padding-top: 8px;
+  margin-top: 2px;
+  font-size: 0.86rem;
+  line-height: 1.62;
   color: var(--text-secondary);
 }
 .optExpTag {
   display: block;
   font-weight: 700;
-  font-size: 0.72rem;
-  margin-bottom: 2px;
+  font-size: 0.76rem;
+  margin-bottom: 3px;
 }
 .optExpTag.ok { color: var(--correct-strong); }
 .optExpTag.no { color: var(--wrong-strong); }

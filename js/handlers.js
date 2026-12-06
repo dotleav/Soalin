@@ -226,7 +226,7 @@ function onOptionClick(qid, letter, btnEl) {
   // ketemu tombol pertama yang cocok di SELURUH halaman (bisa punya soal
   // lain / yang udah kescroll lewat), jadi sword-nya kayak nusuk ke tempat
   // yang gak keliatan / gak nongol sama sekali di Mode Latihan.
-  if (theme === "p5") { window.p5LastOptionEl = btnEl || null; window.p5LastLetter = letter; }
+  if (theme === "p5") { window.p5LastOptionEl = btnEl || null; window.p5LastQid = qid; window.p5LastLetter = letter; }
   if (quizMode === "biasa") {
     handleAnswerBiasa(qid, letter);
   } else if (cbtActive() && tentamenState === "running") {

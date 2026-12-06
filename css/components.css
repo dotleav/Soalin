@@ -175,7 +175,7 @@
   @keyframes popIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
   .qMeta { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .imgBadge { display: flex; align-items: center; gap: 4px; font-size: 0.72rem; color: var(--blue); font-weight: 600; }
-  .qText { color: var(--text); font-size: 0.9rem; line-height: 1.65; margin: 0 0 16px; }
+  .qText { color: var(--text); font-size: 1rem; line-height: 1.68; margin: 0 0 16px; }
   .qNum { font-family: "JetBrains Mono", monospace; color: var(--accent); font-weight: 700; margin-right: 6px; }
   .qImg, .exImg {
     width: 100%; height: auto; max-height: none;
@@ -183,21 +183,22 @@
     border: 1px solid var(--border); margin-bottom: 14px;
   }
 
-  .options { display: flex; flex-direction: column; gap: 9px; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
   .option {
-    display: flex; align-items: flex-start; gap: 10px;
-    padding: 12px 14px;
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 13px 15px;
+    min-height: 48px;
     border-radius: var(--radius-sm);
-    background: var(--border-light);
+    background: var(--card-soft);
     border: 1.5px solid var(--border);
     border-left-width: 4px;
-    color: var(--text-secondary);
+    color: var(--text);
     cursor: pointer;
-    transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    transition: transform 0.12s, border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
     text-align: left;
     width: 100%;
   }
-  .option:hover:not(.locked) { border-color: var(--accent); background: var(--accent-soft); transform: translateX(2px); }
+  .option:hover:not(.locked) { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
   .option:active:not(.locked) { transform: scale(0.985); }
   .option.locked { cursor: default; }
   .option.selected { border-color: var(--accent); background: var(--accent-soft); }
@@ -211,11 +212,11 @@
   }
   .option.faded { background: var(--card); border-color: var(--border-light); color: var(--muted3); opacity: 0.7; }
   @keyframes correctPop { 0% { transform: scale(0.97); } 55% { transform: scale(1.015); } 100% { transform: scale(1); } }
-  @keyframes wrongShake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+  @keyframes wrongShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2.5px); } 50% { transform: translateX(2.5px); } 75% { transform: translateX(-1.5px); } }
   .letter {
     font-family: "JetBrains Mono", monospace;
-    font-weight: 700; font-size: 11px;
-    width: 26px; height: 26px; border-radius: 50%;
+    font-weight: 700; font-size: 12px;
+    width: 28px; height: 28px; border-radius: 50%;
     flex-shrink: 0; display: flex; align-items: center; justify-content: center;
     border: 1.5px solid var(--border); color: var(--muted);
     margin-top: 1px; transition: all 0.15s;
@@ -223,7 +224,7 @@
   .letter.correct { background: linear-gradient(135deg, var(--correct), var(--correct-strong)); border: none; color: #04281a; }
   .letter.wrong { background: linear-gradient(135deg, var(--wrong), var(--wrong-strong)); border: none; color: #2c0503; }
   .letter.faded { border-color: var(--border-light); color: var(--muted3); }
-  .optText { font-size: 0.84rem; line-height: 1.55; flex: 1; }
+  .optText { font-size: 0.94rem; line-height: 1.6; flex: 1; }
   .icon { flex-shrink: 0; margin-top: 2px; font-size: 0.9rem; }
   .icon.ok { color: var(--correct); }
   .icon.no { color: var(--wrong); }
@@ -334,7 +335,7 @@
     display: flex; align-items: center; gap: 6px;
     color: var(--blue); font-weight: 700; font-size: 0.78rem; margin-bottom: 6px;
   }
-  .explanation p { color: var(--text-secondary); font-size: 0.82rem; line-height: 1.65; margin: 0; }
+  .explanation p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.65; margin: 0; }
 
   /* ── Load more (Mode Latihan pagination) ── */
   .loadMoreBtn {

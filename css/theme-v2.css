@@ -54,10 +54,17 @@ body.darkv2 .sectionLabel, body.lightv2 .sectionLabel { text-transform: none; le
 /* Isi soal: lega dan mudah dibaca */
 body.darkv2 .qText, body.darkv2 .optText, body.darkv2 .explanation, body.darkv2 .mpQuestion, body.darkv2 .mpRvQ,
 body.lightv2 .qText, body.lightv2 .optText, body.lightv2 .explanation, body.lightv2 .mpQuestion, body.lightv2 .mpRvQ {
-  font-family: "Nunito", sans-serif; font-weight: 600; font-size: 1.08rem; line-height: 1.7; color: var(--text);
+  font-family: "Nunito", sans-serif; font-weight: 600; font-size: 1.06rem; line-height: 1.68; color: var(--text);
 }
 body.darkv2 .qText, body.lightv2 .qText { max-width: 66ch; }
-body.darkv2 .optText, body.lightv2 .optText { font-weight: 600; font-size: 1.02rem; }
+body.darkv2 .optText, body.lightv2 .optText { font-weight: 600; font-size: 0.98rem; line-height: 1.62; }
+body.darkv2 .explanation, body.lightv2 .explanation {
+  background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px;
+}
+body.darkv2 .explanation p, body.lightv2 .explanation p { font-size: 0.92rem; line-height: 1.66; }
+body.darkv2 .doneBanner, body.lightv2 .doneBanner {
+  background: var(--card-soft); border-left: 4px solid var(--correct);
+}
 
 /* Permukaan */
 body.darkv2 .headerZone, body.lightv2 .headerZone { background: var(--bg); border-bottom: 1px solid var(--border); }
@@ -95,7 +102,7 @@ body.darkv2 .startTentamenBtn, body.darkv2 .mpCreateBtn, body.lightv2 .startTent
 body.darkv2 .themeModeOption.active, body.lightv2 .themeModeOption.active { background: var(--accent-soft); border-color: var(--accent); }
 
 /* Opsi jawaban: lingkaran huruf yang ramah, warna mengikuti hasil */
-body.darkv2 .option, body.lightv2 .option { background: transparent; border: 1.5px solid var(--border); border-radius: var(--radius-md); box-shadow: none; }
+body.darkv2 .option, body.lightv2 .option { background: var(--card-soft); border: 1.5px solid var(--border); border-radius: var(--radius-md); box-shadow: none; min-height: 48px; padding: 13px 15px; }
 body.darkv2 .option:hover:not(:disabled), body.lightv2 .option:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 body.darkv2 .option .letter, body.lightv2 .option .letter {
   width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
@@ -129,7 +136,7 @@ body.darkv2 .packageItem:hover, body.lightv2 .packageItem:hover { border-color: 
 body.darkv2 .progressCard, body.lightv2 .progressCard { padding: 14px 16px; }
 
 /* Satu keluarga huruf di seluruh tema v2 (tidak bergantung pada font yang diatur komponen lama) */
-body.darkv2 *, body.lightv2 * { font-family: "Nunito", system-ui, sans-serif !important; }
+body.darkv2, body.lightv2, body.darkv2 button, body.lightv2 button, body.darkv2 input, body.lightv2 input, body.darkv2 textarea, body.lightv2 textarea { font-family: "Nunito", system-ui, sans-serif; }
 body.darkv2 .option .letter, body.lightv2 .option .letter { font-size: 0.95rem; line-height: 1; }
 body.darkv2 .trophy, body.lightv2 .trophy { display: none; }
 

@@ -1,90 +1,109 @@
-// ── P5 sword stab: diagonal, nancep tepat di tombol jawaban, fade out di tempat ──
-function playSwordStab(swordEl, targetBtn) {
-  // Hentikan animasi yang lagi jalan (kalau ada) SEBELUM mulai yang baru —
-  // ini kunci fix "kadang cuma muncul sekali": dulu pakai banyak setTimeout
-  // yang numpuk & saling motong; element.animate() + cancel() gak punya
-  // masalah itu karena tiap panggilan selalu instance animasi baru & bersih.
+// ── P5 sword stab: diagonal, nancep tepat di tombol jawaban & ikut bergerak saat layout berubah ──
+function resolveP5TargetBtn() {
+  if (window.p5LastQid != null && window.p5LastLetter) {
+    const qidSel = String(window.p5LastQid).replace(/"/g, '\"');
+    const letSel = String(window.p5LastLetter).replace(/"/g, '\"');
+    const live = document.querySelector('.option[data-qid="' + qidSel + '"][data-letter="' + letSel + '"]');
+    if (live) return live;
+  }
+  if (window.p5LastOptionEl && document.body.contains(window.p5LastOptionEl)) {
+    return window.p5LastOptionEl;
+  }
+  if (window.p5LastLetter) {
+    const letSel = String(window.p5LastLetter).replace(/"/g, '\"');
+    return document.querySelector('.option[data-letter="' + letSel + '"]');
+  }
+  return null;
+}
+
+function playSwordStab(swordEl, initialBtn) {
   if (swordEl._swordAnim) {
     try { swordEl._swordAnim.cancel(); } catch (e) {}
     swordEl._swordAnim = null;
   }
+  if (swordEl._trackRaf) {
+    cancelAnimationFrame(swordEl._trackRaf);
+    swordEl._trackRaf = null;
+  }
+  if (swordEl._launchRaf) {
+    cancelAnimationFrame(swordEl._launchRaf);
+    swordEl._launchRaf = null;
+  }
 
-  // Titik target: tengah tombol yang diklik (fallback tengah layar kalau gak ketemu)
-  let targetX = window.innerWidth / 2;
-  let targetY = window.innerHeight / 2;
-  try {
-    if (targetBtn) {
-      const rect = targetBtn.getBoundingClientRect();
-      targetX = rect.left + rect.width * 0.62;
-      targetY = rect.top + rect.height / 2;
-    }
-  } catch (e) {}
+  // Tunggu 1 animation frame agar DOM hasil render() + ekspansi penjelasan selesai di-layout
+  swordEl._launchRaf = requestAnimationFrame(() => {
+    swordEl._launchRaf = null;
+    const SWORD_TIP_OFFSET_X = 38.4;
+    const SWORD_TIP_OFFSET_Y = 148.5;
 
-  // Arah tusukan: selalu dari kanan-atas ke bawah-kiri (diagonal), dengan
-  // sedikit variasi acak tiap kali biar gak identik-identik amat.
-  const jitter = (Math.random() - 0.5) * 18; // -9..+9 deg variasi arah
-  const travelDeg = 135 + jitter; // 135deg = arah kanan-atas -> kiri-bawah (sistem sumbu y ke bawah)
-  const dist = Math.max(420, window.innerWidth * 0.5);
-  const rad = (travelDeg * Math.PI) / 180;
-  const startOffsetX = -Math.cos(rad) * dist; // titik AWAL relatif ke target
-  const startOffsetY = -Math.sin(rad) * dist;
+    const getTargetPoint = () => {
+      const btn = resolveP5TargetBtn() || initialBtn;
+      if (btn && document.body.contains(btn)) {
+        const rect = btn.getBoundingClientRect();
+        return {
+          x: rect.left + Math.min(rect.width * 0.74, Math.max(rect.width * 0.55, rect.width - 52)),
+          y: rect.top + Math.min(rect.height * 0.5, 42),
+        };
+      }
+      return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    };
 
-  // Gambar sword.png: ujung mata pedang menghadap ke BAWAH (90deg di sistem
-  // layar). Supaya ujungnya yang mimpin arah gerak (bukan gagangnya),
-  // rotasi elemen = arah tempuh - 90deg.
-  const rotateDeg = travelDeg - 90;
+    const flashEl = document.getElementById("p5SwordFlash");
+    const syncPosition = () => {
+      const pt = getTargetPoint();
+      swordEl.style.left = (pt.x - SWORD_TIP_OFFSET_X) + "px";
+      swordEl.style.top = (pt.y - SWORD_TIP_OFFSET_Y) + "px";
+      if (flashEl && flashEl._flashAnim) {
+        flashEl.style.left = pt.x + "px";
+        flashEl.style.top = pt.y + "px";
+      }
+      return pt;
+    };
 
-  // Elemen di-anchor lewat left/top di titik UJUNG mata pedang (bukan pojok
-  // kotak gambar), match dengan transform-origin: 52% 99% di CSS + height:130px
-  // tetap di markup. Karena rotate/scale muter di titik itu (transform-origin)
-  // dan translate() selalu jalan di ruang layar (di luar rotate/scale), ujung
-  // pedang bakal selalu pas nancep di targetX/targetY di ujung animasi,
-  // berapa pun sudut rotasinya.
-  const SWORD_TIP_OFFSET_X = 38.4; // 52% dari lebar render (height:150px, rasio asli 136:276)
-  const SWORD_TIP_OFFSET_Y = 148.5; // 99% dari tinggi render (150px)
-  swordEl.style.left = (targetX - SWORD_TIP_OFFSET_X) + "px";
-  swordEl.style.top = (targetY - SWORD_TIP_OFFSET_Y) + "px";
+    const pt0 = syncPosition();
+    const jitter = (Math.random() - 0.5) * 14;
+    const travelDeg = 135 + jitter;
+    const dist = Math.max(360, Math.min(540, window.innerWidth * 0.45));
+    const rad = (travelDeg * Math.PI) / 180;
+    const startOffsetX = -Math.cos(rad) * dist;
+    const startOffsetY = -Math.sin(rad) * dist;
+    const rotateDeg = travelDeg - 90;
+    const TOTAL_DURATION = 1350;
 
-  const scaleImpact = 1.1;
-  const TOTAL_DURATION = 1650; // ms — sebelumnya 900ms, kerasa sekilas doang
-  // Revisi timing (fix laporan "fade in & fade out kecepetan"):
-  // PENTING — akar masalah sebenarnya bukan cuma di offset keyframe, tapi di
-  // easing GLOBAL yang lama: "cubic-bezier(0.16, 0.9, 0.2, 1)" dipasang di
-  // level animate() (bukan per-keyframe). Itu artinya SELURUH timeline
-  // (bukan cuma transform-nya) ikut dibengkokkan kurva itu — dan kurva itu
-  // "ngebut" ke ~90% progress cuma dalam ~16% durasi lalu landai. Akibatnya
-  // walau offset 0.34→0.74 didesain buat "diem lama", posisi efektifnya di
-  // waktu asli ke-geser jauh ke depan (hampir seketika), jadi yang kelihatan
-  // di layar cuma: numongol sekilas → langsung mulai pudar. Fix-nya: easing
-  // top-level di-set "linear" (waktu asli = offset apa adanya), dan variasi
-  // percepatan/perlambatan gerak sekarang ditaruh PER-KEYFRAME (easing di tiap
-  // titik cuma ngaruh ke interpolasi menuju keyframe berikutnya, gak
-  // ngebengkokin keseluruhan timeline). Hasilnya offset 0.34–0.74 beneran
-  // holdnya di rentang waktu asli ~560ms–1220ms, bukan kepotong duluan.
-  const keyframes = [
-    { opacity: 0, transform: `translate(${startOffsetX}px, ${startOffsetY}px) rotate(${rotateDeg}deg) scale(0.5)`, offset: 0, easing: "cubic-bezier(0.3, 0, 0.6, 1)" },
-    { opacity: 0.55, transform: `translate(${startOffsetX * 0.62}px, ${startOffsetY * 0.62}px) rotate(${rotateDeg}deg) scale(0.7)`, offset: 0.1, easing: "ease-out" },
-    { opacity: 1, transform: `translate(${startOffsetX * 0.22}px, ${startOffsetY * 0.22}px) rotate(${rotateDeg}deg) scale(0.85)`, offset: 0.18, easing: "ease-out" },
-    { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(${scaleImpact})`, offset: 0.34, easing: "ease-out" },
-    { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.42, easing: "linear" },
-    { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.74, easing: "ease-in" },
-    { opacity: 0, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 1 }
-  ];
-  try {
-    swordEl._swordAnim = swordEl.animate(keyframes, {
-      duration: TOTAL_DURATION,
-      easing: "linear", // waktu beneran linear, biar offset di atas gak kebengkok lagi
-      fill: "forwards",
-    });
-    swordEl._swordAnim.onfinish = () => { swordEl._swordAnim = null; };
-  } catch (e) { /* browser lama tanpa Web Animations API — diam aja, gak fatal */ }
+    const keyframes = [
+      { opacity: 0, transform: `translate(${startOffsetX}px, ${startOffsetY}px) rotate(${rotateDeg}deg) scale(0.68)`, offset: 0, easing: "cubic-bezier(0.12, 0.9, 0.25, 1)" },
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1.16)`, offset: 0.14, easing: "ease-out" },
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg - 2.5}deg) scale(0.96)`, offset: 0.20, easing: "ease-out" },
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.26, easing: "linear" },
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.78, easing: "ease-in" },
+      { opacity: 0, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(0.95)`, offset: 1 }
+    ];
 
-  // ── Impact flash: nyala sekilas pas ujung pedang nyampe (offset 0.34) ──
-  playSwordFlash(targetX, targetY, TOTAL_DURATION * 0.34);
+    try {
+      swordEl._swordAnim = swordEl.animate(keyframes, {
+        duration: TOTAL_DURATION,
+        easing: "linear",
+        fill: "forwards",
+      });
+      const trackLoop = () => {
+        if (!swordEl._swordAnim) { swordEl._trackRaf = null; return; }
+        syncPosition();
+        swordEl._trackRaf = requestAnimationFrame(trackLoop);
+      };
+      swordEl._trackRaf = requestAnimationFrame(trackLoop);
+      swordEl._swordAnim.onfinish = () => {
+        swordEl._swordAnim = null;
+        if (swordEl._trackRaf) {
+          cancelAnimationFrame(swordEl._trackRaf);
+          swordEl._trackRaf = null;
+        }
+      };
+    } catch (e) {}
+
+    playSwordFlash(pt0.x, pt0.y, TOTAL_DURATION * 0.14);
+  });
 }
 
-// Ledakan cahaya kecil pas titik impact, biar momen "nancep"-nya kerasa
-// jelas walau pedangnya sendiri banyak area hitam pekat.
 function playSwordFlash(x, y, delayMs) {
   const flashEl = document.getElementById("p5SwordFlash");
   if (!flashEl) return;
@@ -95,14 +114,14 @@ function playSwordFlash(x, y, delayMs) {
   flashEl.style.left = x + "px";
   flashEl.style.top = y + "px";
   const flashKeyframes = [
-    { opacity: 0, transform: "scale(0.2)", offset: 0 },
-    { opacity: 1, transform: "scale(1.3)", offset: 0.25 },
-    { opacity: 0.85, transform: "scale(1.1)", offset: 0.4 },
-    { opacity: 0, transform: "scale(1.4)", offset: 1 }
+    { opacity: 0, transform: "scale(0.25)", offset: 0 },
+    { opacity: 1, transform: "scale(1.35)", offset: 0.22 },
+    { opacity: 0.85, transform: "scale(1.05)", offset: 0.45 },
+    { opacity: 0, transform: "scale(1.45)", offset: 1 }
   ];
   try {
     flashEl._flashAnim = flashEl.animate(flashKeyframes, {
-      duration: 500,
+      duration: 420,
       delay: Math.max(0, delayMs),
       easing: "ease-out",
       fill: "forwards",
@@ -161,10 +180,7 @@ function playSound(correct) {
     // fallback ke query by-letter kalau elemen itu udah gak ada di DOM lagi
     // (misal kena rebuild render() duluan sebelum sempet dipakai).
     if (swordEl) {
-      const targetBtn = (window.p5LastOptionEl && document.body.contains(window.p5LastOptionEl))
-        ? window.p5LastOptionEl
-        : document.querySelector('.option[data-letter="' + (window.p5LastLetter || "") + '"]');
-      playSwordStab(swordEl, targetBtn);
+      playSwordStab(swordEl, resolveP5TargetBtn());
     }
     // Notification banner — gambar CLEAR/FAILED-nya sendiri udah lengkap
     // (nama & teks baked-in), jadi di sini cuma ganti class buat milih
