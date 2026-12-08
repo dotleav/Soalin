@@ -257,6 +257,11 @@ function handleCbtSubmit() {
   tentamenAnswers = tentamenAnswers.map((a, i) => (cbtIsAnswered(i) ? a : "skipped"));
   tentamenState = "finished";
   stopTentamenTimerLoop();
+  if (typeof recordTentamenScore === "function" && tentamenQuestions.length) {
+    const cbtCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
+    const cbtPct = Math.round((cbtCorrect / tentamenQuestions.length) * 100);
+    recordTentamenScore(cbtPct, cbtCorrect, tentamenQuestions.length, "CBT");
+  }
   render();
   window.scrollTo(0, 0);
 }

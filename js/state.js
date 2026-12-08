@@ -21,6 +21,7 @@ function saveBiasa() {
       typeFilter: biasaTypeFilter,
       statusFilter: biasaStatusFilter,
       bookmarks: biasaBookmarks,
+      notes: biasaNotes,
     }));
   } catch { /* quota exceeded — abaikan diam-diam */ }
 }
@@ -55,6 +56,8 @@ let biasaVisibleCount = LOAD_BATCH;
 let biasaTypeFilter = "all"; // "all" | "mcq" | "isian" | "broken"
 let biasaStatusFilter = "all"; // "all" | "unanswered" | "wrong" | "bookmarked"
 let biasaBookmarks = []; // array of bookmarked q.id
+let biasaNotes = {}; // q.id -> string
+let openNoteQid = null;
 let biasaSearchQuery = "";
 let pickerSearchQuery = "";
 let shuffleOrderCache = {}; // cache urutan acak, biar stabil selama sesi
@@ -303,6 +306,8 @@ function initBiasa() {
   biasaTypeFilter = (saved && saved.typeFilter) || "all";
   biasaStatusFilter = (saved && saved.statusFilter) || "all";
   biasaBookmarks = (saved && Array.isArray(saved.bookmarks)) ? saved.bookmarks : [];
+  biasaNotes = (saved && saved.notes && typeof saved.notes === "object") ? saved.notes : {};
+  openNoteQid = null;
   biasaSearchQuery = "";
   biasaVisibleCount = LOAD_BATCH;
   biasaLoaded = true;
@@ -371,4 +376,23 @@ async function importBackupJson(file) {
   initBiasa();
   dropMsg = `[ok] Backup dipulihkan (${(data.customs || []).length} kuis custom).`;
   render();
+}
+
+// ── Riwayat Skor Mode Ujian / CBT (per paket) ─────────────────────────────
+function examHistoryKey() {
+  return activePackage ? `soalin_exam_history__${activePackage.id}` : "soalin_exam_history";
+}
+function getTentamenHistory() {
+  try {
+    const raw = localStorage.getItem(examHistoryKey());
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+function recordTentamenScore(pct, correct, total, modeLabel) {
+  try {
+    const arr = getTentamenHistory();
+    arr.unshift({ pct, correct, total, mode: modeLabel || "Ujian", at: new Date().toISOString() });
+    localStorage.setItem(examHistoryKey(), JSON.stringify(arr.slice(0, 8)));
+  } catch {}
 }

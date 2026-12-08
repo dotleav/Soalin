@@ -215,6 +215,16 @@ function setTheme(t) {
   theme = THEME_VALUES.includes(t) ? t : "dark";
   try { localStorage.setItem(THEME_KEY, theme); } catch { /* noop */ }
 }
+const TEXT_SIZE_KEY = "soalin_text_size";
+const TEXT_SIZES = ["sm", "md", "lg"];
+let textSize = (() => {
+  try { const v = localStorage.getItem(TEXT_SIZE_KEY); return TEXT_SIZES.includes(v) ? v : "md"; }
+  catch { return "md"; }
+})();
+function setTextSize(s) {
+  textSize = TEXT_SIZES.includes(s) ? s : "md";
+  try { localStorage.setItem(TEXT_SIZE_KEY, textSize); } catch {}
+}
 function syncThemeClass() {
   document.body.classList.toggle("light", theme === "light");
   document.body.classList.toggle("p5", theme === "p5");
@@ -224,6 +234,7 @@ function syncThemeClass() {
   document.body.classList.toggle("capy", theme === "capy");
   document.body.classList.toggle("darkv2", theme === "darkv2");
   document.body.classList.toggle("lightv2", theme === "lightv2");
+  document.body.dataset.textSize = textSize;
 }
 
 // ── P5 Mode: Ransom/cutout letter effect ──────────────────────────────────

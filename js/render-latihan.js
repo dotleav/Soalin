@@ -180,6 +180,7 @@ function renderBiasaMode() {
           <input type="number" id="latihanJumpInput" class="latihanJumpInput" min="1" max="${allQ.length}" placeholder="No." aria-label="Lompat ke nomor soal">
           <button type="button" id="latihanJumpBtn" class="latihanJumpBtn">Lompat</button>
           ${(biasaStatusFilter === "wrong" || biasaStatusFilter === "bookmarked") && filteredQ.length > 0 ? `<button type="button" id="exportBiasaDocxBtn" class="latihanJumpBtn" title="Ekspor soal ke Word (.docx)">${svgIcon("document")} .docx</button>` : ""}
+          ${biasaStatusFilter === "wrong" && filteredQ.length > 0 ? `<button type="button" id="resetWrongBiasaBtn" class="latihanJumpBtn" title="Hapus jawaban salah agar bisa dikerjakan ulang">${svgIcon("reset")} Ulangi Salah</button>` : ""}
         </div>
       </div>`;
   }

@@ -214,6 +214,33 @@ function handleStartTentamen() {
   acquireWakeLock();
   startTentamenTimerLoop();
 }
+function handleResetWrongBiasa() {
+  let changed = false;
+  allQuestions.forEach(q => {
+    if (!q.isBroken && !q.isIsian) {
+      const a = biasaAnswersMap[q.id];
+      if (a !== undefined && a !== null && a !== q.answer) {
+        delete biasaAnswersMap[q.id];
+        changed = true;
+      }
+    }
+  });
+  if (!changed) return;
+  biasaStatusFilter = "unanswered";
+  saveBiasa();
+  render();
+}
+function saveQuestionNote(qId, text) {
+  if (!qId) return;
+  if (!biasaNotes || typeof biasaNotes !== "object") biasaNotes = {};
+  const trimmed = (text || "").trim();
+  if (trimmed) biasaNotes[qId] = trimmed;
+  else delete biasaNotes[qId];
+  openNoteQid = null;
+  saveBiasa();
+  render();
+}
+
 function handleResetTentamen() {
   tentamenState = "setup";
   tentamenResultFilter = "all";
@@ -250,6 +277,12 @@ function advanceOrFinish() {
   if (currentIdx >= tentamenQuestions.length - 1) {
     tentamenState = "finished";
     stopTentamenTimerLoop();
+    if (typeof recordTentamenScore === "function" && tentamenQuestions.length) {
+      const finCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
+      const finPct = Math.round((finCorrect / tentamenQuestions.length) * 100);
+      const modeLbl = (DIFFICULTY_CONFIG[tentamenDifficulty] && DIFFICULTY_CONFIG[tentamenDifficulty].label) || tentamenDifficulty;
+      recordTentamenScore(finPct, finCorrect, tentamenQuestions.length, modeLbl);
+    }
   } else {
     currentIdx += 1;
     timeLeft = DIFFICULTY_CONFIG[tentamenDifficulty].timerSeconds;
@@ -357,6 +390,7 @@ async function exportBiasaDocx(kind) {
     }
     if (q.answer) blocks.push({ type: "p", text: `Kunci: ${q.answer}` });
     if (q.explanation) blocks.push({ type: "p", text: `Penjelasan: ${q.explanation}` });
+    if (typeof biasaNotes === "object" && biasaNotes[q.id]) blocks.push({ type: "p", text: `Catatan: ${biasaNotes[q.id]}` });
     blocks.push({ type: "p", text: "" });
   });
   const blob = await buildDocx(blocks);

@@ -42,7 +42,29 @@ function renderBrokenDeck(list) {
 function qBookmarkBtnHtml(qId) {
   if (typeof quizMode === "undefined" || quizMode !== "biasa") return "";
   const marked = Array.isArray(biasaBookmarks) && biasaBookmarks.includes(qId);
-  return `<button type="button" class="qBookmarkBtn${marked ? " active" : ""}" data-bookmark-qid="${escapeAttr(qId)}" aria-pressed="${marked}" title="${marked ? "Hapus tanda soal" : "Tandai soal susah"}">${svgIcon("bookmark")}<span>${marked ? "Ditandai" : "Tandai"}</span></button>`;
+  const hasNote = typeof biasaNotes !== "undefined" && !!(biasaNotes[qId] || "").trim();
+  const noteOpen = typeof openNoteQid !== "undefined" && openNoteQid === qId;
+  return `<span class="qCardActions">
+    <button type="button" class="qNoteBtn${hasNote || noteOpen ? " active" : ""}" data-note-qid="${escapeAttr(qId)}" aria-expanded="${noteOpen}" title="${hasNote ? "Edit catatan soal" : "Tambah catatan pribadi"}">${svgIcon("pen")}<span>${hasNote ? "Catatan" : "Catat"}</span></button>
+    <button type="button" class="qBookmarkBtn${marked ? " active" : ""}" data-bookmark-qid="${escapeAttr(qId)}" aria-pressed="${marked}" title="${marked ? "Hapus tanda soal" : "Tandai soal susah"}">${svgIcon("bookmark")}<span>${marked ? "Ditandai" : "Tandai"}</span></button>
+  </span>`;
+}
+function qNoteBoxHtml(qId) {
+  if (typeof quizMode === "undefined" || quizMode !== "biasa") return "";
+  const note = (typeof biasaNotes !== "undefined" && biasaNotes[qId]) ? String(biasaNotes[qId]) : "";
+  const isOpen = typeof openNoteQid !== "undefined" && openNoteQid === qId;
+  if (isOpen) {
+    return `<div class="qNoteBox" data-note-box="${escapeAttr(qId)}">
+      <textarea class="qNoteInput" data-note-input="${escapeAttr(qId)}" rows="2" placeholder="Tulis catatan atau mnemonic pribadi…">${escapeHtml(note)}</textarea>
+      <div class="qNoteActions">
+        <button type="button" class="qNoteSaveBtn" data-note-save="${escapeAttr(qId)}">Simpan</button>
+        ${note ? `<button type="button" class="qNoteDelBtn" data-note-del="${escapeAttr(qId)}">Hapus</button>` : ""}
+        <button type="button" class="qNoteCancelBtn" data-note-cancel="${escapeAttr(qId)}">Tutup</button>
+      </div>
+    </div>`;
+  }
+  if (!note.trim()) return "";
+  return `<div class="qNotePreview" data-note-qid="${escapeAttr(qId)}" title="Ketuk untuk edit catatan"><strong>${svgIcon("pen")} Catatan:</strong> ${escapeHtml(note)}</div>`;
 }
 
 // ── Render: kartu soal isian (textarea → submit → reveal kunci) ──────────
@@ -99,6 +121,7 @@ function renderIsianCard(q, qNum, answeredValue) {
       <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
       ${(q.questionImages || []).map(src => cardImageHtml(src, "qImg", "gambar soal")).join("")}
       ${bodyHtml}
+      ${qNoteBoxHtml(q.id)}
     </div>
   `;
 }
@@ -188,6 +211,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     <div class="options${hasImgOpts ? " hasImgOpts" : ""}">${optionsHtml}</div>
     ${skipNoteHtml}
     ${explanationHtml}
+    ${qNoteBoxHtml(q.id)}
   `;
 
   return `

@@ -48,6 +48,16 @@ function renderTentamenSetup() {
   html += `<button class="startTentamenBtn" id="startTentamenBtn" style="background:${cfg.color};" ${qCount === 0 ? "disabled" : ""}>
     ${svgIcon("play")} Mulai <img class="startSticker" src="${cfg.sticker}" alt="" aria-hidden="true">
   </button>`;
+  const hist = typeof getTentamenHistory === "function" ? getTentamenHistory() : [];
+  if (hist.length > 0) {
+    html += `<div class="examHistoryCard">
+      <div class="examHistoryTitle">Riwayat Ujian Terakhir</div>
+      <div class="examHistoryList">${hist.slice(0, 5).map(h => {
+        const dt = h.at ? new Date(h.at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
+        return `<div class="examHistoryRow"><span class="examHistoryMode">${escapeHtml(h.mode || "Ujian")}</span><span class="examHistoryScore mono">${h.pct}% (${h.correct}/${h.total})</span><span class="examHistoryDate">${dt}</span></div>`;
+      }).join("")}</div>
+    </div>`;
+  }
   html += `</div>`;
   return html;
 }

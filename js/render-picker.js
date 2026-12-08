@@ -67,6 +67,16 @@ function renderSettingsCard() {
         <span class="volumeIcon">${svgIcon("speaker")}</span>
         <span class="volumeVal mono" id="volumeVal">${volPct}%</span>
       </div>
+      <div class="settingsRow">
+        <div class="settingsRowText">
+          <span class="settingsRowTitle">Ukuran Teks Soal</span>
+        </div>
+        <div class="textSizeGroup" role="group" aria-label="Ukuran teks soal">
+          <button type="button" class="textSizeBtn${textSize === "sm" ? " active" : ""}" data-text-size="sm">Kecil</button>
+          <button type="button" class="textSizeBtn${textSize === "md" ? " active" : ""}" data-text-size="md">Normal</button>
+          <button type="button" class="textSizeBtn${textSize === "lg" ? " active" : ""}" data-text-size="lg">Besar</button>
+        </div>
+      </div>
       ${renderAnswertoneCard()}
       <div class="backupRow">
         <button type="button" class="atBulkBtn" id="exportBackupBtn">Export Backup</button>
@@ -367,6 +377,12 @@ function attachPickerHandlers() {
     catch (err) { alert("Gagal memulihkan backup: " + err.message); }
   });
 
+  app.querySelectorAll(".textSizeBtn[data-text-size]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setTextSize(btn.dataset.textSize);
+      render();
+    });
+  });
   const volumeSlider = document.getElementById("volumeSlider");
   if (volumeSlider) volumeSlider.addEventListener("input", () => {
     const v = parseInt(volumeSlider.value, 10) / 100;

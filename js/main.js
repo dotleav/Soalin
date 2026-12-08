@@ -212,6 +212,35 @@ function attachHandlers() {
   if (jumpBtn) jumpBtn.addEventListener("click", doJump);
   const exportDocxBtn = document.getElementById("exportBiasaDocxBtn");
   if (exportDocxBtn) exportDocxBtn.addEventListener("click", () => exportBiasaDocx(biasaStatusFilter));
+  const resetWrongBtn = document.getElementById("resetWrongBiasaBtn");
+  if (resetWrongBtn) resetWrongBtn.addEventListener("click", handleResetWrongBiasa);
+  app.querySelectorAll("[data-note-qid]").forEach(el => {
+    el.addEventListener("click", () => {
+      const qId = el.dataset.noteQid;
+      openNoteQid = (openNoteQid === qId) ? null : qId;
+      render();
+      if (openNoteQid) {
+        requestAnimationFrame(() => {
+          const ta = app.querySelector(`textarea[data-note-input="${CSS.escape(qId)}"]`);
+          if (ta) ta.focus();
+        });
+      }
+    });
+  });
+  app.querySelectorAll("[data-note-save]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const qId = btn.dataset.noteSave;
+      const ta = app.querySelector(`textarea[data-note-input="${CSS.escape(qId)}"]`);
+      saveQuestionNote(qId, ta ? ta.value : "");
+    });
+  });
+  app.querySelectorAll("[data-note-del]").forEach(btn => {
+    btn.addEventListener("click", () => saveQuestionNote(btn.dataset.noteDel, ""));
+  });
+  app.querySelectorAll("[data-note-cancel]").forEach(btn => {
+    btn.addEventListener("click", () => { openNoteQid = null; render(); });
+  });
+
   const bmToggle = document.getElementById("tentamenBookmarkToggle");
   if (bmToggle) bmToggle.addEventListener("click", () => { tentamenBookmarkedOnly = !tentamenBookmarkedOnly; render(); });
   app.querySelectorAll(".tentamenResultFilterChip[data-tentamen-result-filter]").forEach(btn => {
