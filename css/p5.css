@@ -260,6 +260,7 @@
     letter-spacing: normal;
     text-transform: none;
     transition: border-color 0.14s, background-color 0.14s, transform 0.12s, box-shadow 0.12s;
+    padding: 13px 18px;
     position: relative;
     overflow: hidden;
   }
@@ -637,7 +638,7 @@
     position: fixed;
     top: clamp(52px, 12vw, 80px);
     left: -460px;
-    width: min(380px, calc(100vw - 32px));
+    width: min(300px, calc(100vw - 40px));
     aspect-ratio: 1223 / 344;
     background-repeat: no-repeat;
     background-position: center;

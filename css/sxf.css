@@ -279,13 +279,17 @@
     background: linear-gradient(135deg, #eafaf5, #daf5ec);
     border-color: var(--correct);
     border-width: 2px;
-    padding-right: 44px;
+    padding-right: 48px;
   }
   body.sxf .options .option.wrong {
     background: linear-gradient(135deg, #fff0f4, #ffe0e8);
     border-color: var(--wrong);
     border-width: 2px;
-    padding-right: 44px;
+    padding-right: 48px;
+  }
+  body.sxf .options .option.correct .icon,
+  body.sxf .options .option.wrong .icon {
+    margin-right: 26px;
   }
   body.sxf .options .option.faded {
     opacity: 0.50;

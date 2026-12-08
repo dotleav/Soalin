@@ -986,29 +986,32 @@ body.capy .letter.wrong .doksli-letter-img {
   box-shadow: 0 0 0 2.5px var(--wrong), 0 2px 8px rgba(220, 38, 38, 0.35);
 }
 
-/* Die-cut pop-in sticker on revealed options */
+/* Die-cut pop-in sticker on revealed options (flex item, never covers text) */
 @keyframes dkStickerPop {
-  0% { opacity: 0; transform: scale(0.65) rotate(-10deg); }
-  70% { opacity: 1; transform: scale(1.06) rotate(2deg); }
-  100% { opacity: 1; transform: scale(1) rotate(var(--dk-tilt, -4deg)); }
+  0% { opacity: 0; transform: scale(0.65) rotate(-8deg); }
+  70% { opacity: 1; transform: scale(1.05) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--dk-tilt, -3deg)); }
 }
 .doksli-sticker {
-  position: absolute;
-  width: 68px;
-  height: 68px;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-left: 4px;
   object-fit: cover;
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.26), 0 0 0 3px #fff;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.20), 0 0 0 2.5px #fff;
   pointer-events: none;
-  z-index: 10;
-  right: -10px;
-  transition: opacity 0.22s ease;
   animation: dkStickerPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-body.koceng .doksli-sticker { border-radius: 16px; }
-body.capy .doksli-sticker   { border-radius: 14px; }
-.doksli-sticker[data-corner="tr"] { top: -20px; --dk-tilt: -5deg; }
-.doksli-sticker[data-corner="br"] { bottom: -20px; --dk-tilt: 5deg; }
+body.koceng .doksli-sticker { border-radius: 14px; }
+body.capy .doksli-sticker   { border-radius: 12px; }
+.doksli-sticker[data-corner="tr"] { --dk-tilt: -3deg; }
+.doksli-sticker[data-corner="br"] { --dk-tilt: 3deg; }
+@media (max-width: 420px) {
+  .doksli-sticker { width: 44px; height: 44px; }
+}
 
 /* Celebratory result sticker in scoreHero */
 .dk-result-sticker {

@@ -107,25 +107,7 @@
       _doksliMutObs.observe(_dkApp, { childList: true, subtree: true });
     }
 
-    // Scroll fade: when sticker scrolls to within 56px of top of viewport, fade it
-    doksliUpdateStickerOpacity();
   }
-
-  function doksliUpdateStickerOpacity() {
-    document.querySelectorAll(".doksli-sticker").forEach(sticker => {
-      const rect = sticker.closest(".option")?.getBoundingClientRect();
-      if (!rect) return;
-      const headerH = document.querySelector(".headerZone")?.offsetHeight || 56;
-      const clearance = rect.top - headerH;
-      const opacity = clearance < 80
-        ? Math.max(0.08, clearance / 80)
-        : 1;
-      sticker.style.opacity = String(opacity);
-    });
-  }
-
-  // Scroll listener for fade
-  document.addEventListener("scroll", doksliUpdateStickerOpacity, { passive: true, capture: true });
 
   const _doksliMutObs = new MutationObserver(() => {
     if (window._dkOn()) {
