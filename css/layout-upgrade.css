@@ -353,3 +353,108 @@
 .backupRow .atBulkBtn {
   cursor: pointer;
 }
+
+/* 11. Mode Latihan: Search, Jump-to-Number, & Bookmark */
+.latihanToolsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.latihanSearchInput {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  outline: none;
+}
+.latihanSearchInput:focus { border-color: var(--accent); }
+.latihanJumpGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.latihanJumpInput {
+  width: 68px;
+  padding: 8px 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: center;
+  outline: none;
+}
+.latihanJumpInput:focus { border-color: var(--accent); }
+.latihanJumpBtn {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.latihanJumpBtn:hover { border-color: var(--accent); color: var(--accent); }
+
+.qCard { scroll-margin-top: 112px; }
+.qCard.jumpHighlight {
+  box-shadow: 0 0 0 3px var(--accent), var(--shadow-card) !important;
+}
+
+.qBookmarkBtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.qBookmarkBtn:hover { border-color: var(--accent); color: var(--text); }
+.qBookmarkBtn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.qBookmarkBtn.active svg { fill: currentColor; }
+
+/* 12. Picker Package Progress Badge */
+.pkgProgBadge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pkgProgBadge.done {
+  background: rgba(23, 180, 118, 0.16);
+  color: var(--correct-strong);
+}
+
+main.wrap { padding-bottom: 84px; }
+
+.tentamenScopeRow {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}

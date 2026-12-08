@@ -69,29 +69,69 @@ function renderHeaderZone() {
   `;
 }
 
-// ── Render: Mode Latihan ──────────────────────────────────────────────────
-function renderBiasaMode() {
-  const allQ = computeBiasaAll();
+function getBiasaFilterCounts(allQ) {
   const mcqCount = allQ.filter(q => !q.isBroken && !q.isIsian).length;
   const isianCount = allQ.filter(q => q.isIsian).length;
   const brokenCount = allQ.filter(q => q.isBroken).length;
   const typeCount = (mcqCount > 0 ? 1 : 0) + (isianCount > 0 ? 1 : 0) + (brokenCount > 0 ? 1 : 0);
   const unansweredCount = allQ.filter(q => !q.isBroken && (biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null)).length;
   const wrongCount = allQ.filter(q => !q.isBroken && !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer).length;
+  const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
+  const bookmarkCount = allQ.filter(q => !q.isBroken && bmSet.has(q.id)).length;
+  return { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount, bmSet };
+}
+
+function renderBiasaFilterBarHtml(allQ) {
+  const { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount } = getBiasaFilterCounts(allQ);
+  const showStatusBar = (mcqCount + isianCount) > 0 && (unansweredCount > 0 || wrongCount > 0 || bookmarkCount > 0);
+  if (typeCount <= 1 && !showStatusBar) return "";
+  let html = `<div class="typeFilterBar" role="tablist" aria-label="Filter soal">`;
+  if (typeCount > 1) {
+    html += `
+      <button class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
+      ${mcqCount ? `<button class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
+      ${isianCount ? `<button class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
+      ${brokenCount ? `<button class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
+    `;
+  }
+  if (showStatusBar) {
+    html += `
+      <button class="typeFilterChip statusFilterChip${biasaStatusFilter === "all" ? " active" : ""}" data-status-filter="all">Semua Status</button>
+      ${unansweredCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "unanswered" ? " active" : ""}" data-status-filter="unanswered">Belum Dijawab (${unansweredCount})</button>` : ""}
+      ${wrongCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "wrong" ? " active" : ""}" data-status-filter="wrong">Salah (${wrongCount})</button>` : ""}
+      ${bookmarkCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "bookmarked" ? " active" : ""}" data-status-filter="bookmarked">${svgIcon("bookmark")} Ditandai (${bookmarkCount})</button>` : ""}
+    `;
+  }
+  html += `</div>`;
+  return html;
+}
+
+// ── Render: Mode Latihan ──────────────────────────────────────────────────
+function renderBiasaMode() {
+  const allQ = computeBiasaAll();
+  const { mcqCount, isianCount, brokenCount, unansweredCount, wrongCount, bookmarkCount, bmSet } = getBiasaFilterCounts(allQ);
   if (biasaTypeFilter === "mcq" && mcqCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "isian" && isianCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "broken" && brokenCount === 0) biasaTypeFilter = "all";
   if (biasaStatusFilter === "unanswered" && unansweredCount === 0) biasaStatusFilter = "all";
   if (biasaStatusFilter === "wrong" && wrongCount === 0) biasaStatusFilter = "all";
-  const filteredQ = allQ.filter(q => {
+  if (biasaStatusFilter === "bookmarked" && bookmarkCount === 0) biasaStatusFilter = "all";
+  const qQuery = (biasaSearchQuery || "").trim().toLowerCase();
+  const filteredQ = allQ.filter((q, idx) => {
     if (biasaTypeFilter === "mcq" && (q.isBroken || q.isIsian)) return false;
     if (biasaTypeFilter === "isian" && !q.isIsian) return false;
     if (biasaTypeFilter === "broken" && !q.isBroken) return false;
     if (biasaStatusFilter === "unanswered") {
-      return !q.isBroken && (biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null);
+      if (q.isBroken || (biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null)) return false;
+    } else if (biasaStatusFilter === "wrong") {
+      if (q.isBroken || q.isIsian || biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null || biasaAnswersMap[q.id] === q.answer) return false;
+    } else if (biasaStatusFilter === "bookmarked") {
+      if (q.isBroken || !bmSet.has(q.id)) return false;
     }
-    if (biasaStatusFilter === "wrong") {
-      return !q.isBroken && !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer;
+    if (qQuery) {
+      const numStr = String(idx + 1);
+      const hay = `${numStr} ${q.question || ""} ${Object.values(q.options || {}).join(" ")} ${q.explanation || ""}`.toLowerCase();
+      if (!hay.includes(qQuery)) return false;
     }
     return true;
   });
@@ -131,25 +171,17 @@ function renderBiasaMode() {
     `;
   }
 
-  const showStatusBar = (mcqCount + isianCount) > 0 && (unansweredCount > 0 || wrongCount > 0);
-  if (typeCount > 1 || showStatusBar) {
-    html += `<div class="typeFilterBar" role="tablist" aria-label="Filter soal">`;
-    if (typeCount > 1) {
-      html += `
-        <button class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
-        ${mcqCount ? `<button class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
-        ${isianCount ? `<button class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
-        ${brokenCount ? `<button class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
-      `;
-    }
-    if (showStatusBar) {
-      html += `
-        <button class="typeFilterChip statusFilterChip${biasaStatusFilter === "all" ? " active" : ""}" data-status-filter="all">Semua Status</button>
-        ${unansweredCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "unanswered" ? " active" : ""}" data-status-filter="unanswered">Belum Dijawab (${unansweredCount})</button>` : ""}
-        ${wrongCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "wrong" ? " active" : ""}" data-status-filter="wrong">Salah (${wrongCount})</button>` : ""}
-      `;
-    }
-    html += `</div>`;
+  html += renderBiasaFilterBarHtml(allQ);
+  if (allQ.length > 0) {
+    html += `
+      <div class="latihanToolsRow">
+        <input type="search" id="latihanSearchInput" class="latihanSearchInput" value="${escapeAttr(biasaSearchQuery)}" placeholder="Cari soal atau kata kunci…" aria-label="Cari soal">
+        <div class="latihanJumpGroup">
+          <input type="number" id="latihanJumpInput" class="latihanJumpInput" min="1" max="${allQ.length}" placeholder="No." aria-label="Lompat ke nomor soal">
+          <button type="button" id="latihanJumpBtn" class="latihanJumpBtn">Lompat</button>
+          ${(biasaStatusFilter === "wrong" || biasaStatusFilter === "bookmarked") && filteredQ.length > 0 ? `<button type="button" id="exportBiasaDocxBtn" class="latihanJumpBtn" title="Ekspor soal ke Word (.docx)">${svgIcon("document")} .docx</button>` : ""}
+        </div>
+      </div>`;
   }
 
   if (filteredQ.length === 0) {

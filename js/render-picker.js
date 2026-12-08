@@ -166,6 +166,19 @@ document.addEventListener("click", (e) => {
   render();
 });
 
+function getPkgProgressInfo(p) {
+  try {
+    const raw = localStorage.getItem(`${LS_KEY_PREFIX}__${p.id}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.answersMap) return null;
+    const ans = Object.values(parsed.answersMap).filter(v => v !== null && v !== undefined && v !== "").length;
+    if (!ans || !p.count) return null;
+    const pct = Math.min(100, Math.round((ans / p.count) * 100));
+    return { ans, total: p.count, pct };
+  } catch { return null; }
+}
+
 function renderPickerScreen() {
   const grouped = {};
   packageManifest.forEach((p) => {
@@ -185,7 +198,7 @@ function renderPickerScreen() {
           <button class="quickActionCard primary" id="pickerContinueBtn">
             <span class="quickActionMeta">
               <span class="quickActionTitle">Lanjutin: ${escapeHtml(activePackage.title)}</span>
-              <span class="quickActionSub">${allQuestions.filter(q => !q.isBroken && !q.isIsian).length} soal</span>
+              ${(() => { const qs = allQuestions.filter(q => !q.isBroken && !q.isIsian); const ans = qs.filter(q => biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null).length; const pct = qs.length ? Math.round((ans / qs.length) * 100) : 0; return `<span class="quickActionSub">${ans > 0 ? `${ans}/${qs.length} terjawab (${pct}%)` : `${qs.length} soal`}</span>`; })()}
             </span>
             <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
           </button>` : ""}
@@ -219,7 +232,7 @@ function renderPickerScreen() {
           ${pkgs.map((p) => `
             <button class="packageItem${activePackage && activePackage.id === p.id ? " active" : ""}" data-pkg="${escapeAttr(p.id)}">
               <span class="pkgTitle">${escapeHtml(p.title)}</span>
-              <span class="pkgMeta">${p.count} soal${p.convertedAt ? " \u00B7 " + formatDateShort(p.convertedAt) : ""}</span>
+              ${(() => { const pr = getPkgProgressInfo(p); return `<span class="pkgMeta">${p.count} soal${p.convertedAt ? " \u00B7 " + formatDateShort(p.convertedAt) : ""}${pr ? ` <span class="pkgProgBadge${pr.pct >= 100 ? " done" : ""}">${pr.ans}/${pr.total} (${pr.pct}%)</span>` : ""}</span>`; })()}
             </button>
           `).join("")}
         </div>

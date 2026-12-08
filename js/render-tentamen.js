@@ -1,6 +1,10 @@
 // ── Render: Tentamen — setup ──────────────────────────────────────────────
 function renderTentamenSetup() {
-  const qCount = allQuestions.filter(q => !q.isBroken).length; // soal rusak tidak masuk; soal isian ikut
+  const allQuizzable = allQuestions.filter(q => !q.isBroken); // soal rusak tidak masuk; soal isian ikut
+  const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
+  const bookmarkedCount = allQuizzable.filter(q => bmSet.has(q.id)).length;
+  if (bookmarkedCount === 0 && tentamenBookmarkedOnly) tentamenBookmarkedOnly = false;
+  const qCount = tentamenBookmarkedOnly ? bookmarkedCount : allQuizzable.length;
   const cfg = DIFFICULTY_CONFIG[tentamenDifficulty];
   const cbt = !!cfg.cbt;
   const timerSec = cfg.timerSeconds;
@@ -33,6 +37,13 @@ function renderTentamenSetup() {
   html += `</div>`;
 
   if (cbt) html += renderCbtTimeBar();
+  if (bookmarkedCount > 0) {
+    html += `<div class="tentamenScopeRow">
+      <button type="button" class="typeFilterChip${tentamenBookmarkedOnly ? " active" : ""}" id="tentamenBookmarkToggle" aria-pressed="${tentamenBookmarkedOnly}">
+        ${svgIcon("bookmark")} Hanya soal ditandai (${bookmarkedCount})
+      </button>
+    </div>`;
+  }
 
   html += `<button class="startTentamenBtn" id="startTentamenBtn" style="background:${cfg.color};" ${qCount === 0 ? "disabled" : ""}>
     ${svgIcon("play")} Mulai <img class="startSticker" src="${cfg.sticker}" alt="" aria-hidden="true">
@@ -174,9 +185,17 @@ function renderTentamenResults() {
     ${wrongCount > 0 && wrongCount < total ? `<button class="restartBtn retryWrongBtn" id="retryWrongTentamenBtn">${svgIcon("warning")} <span>Ulangi yang Salah (${wrongCount})</span></button>` : ""}
   </div>`;
 
+  if (wrongCount === 0 && tentamenResultFilter === "wrong") tentamenResultFilter = "all";
   html += `<div class="reviewLabel">Detail jawaban:</div>`;
+  if (wrongCount > 0 && wrongCount < total) {
+    html += `<div class="typeFilterBar" role="tablist" aria-label="Filter tinjauan hasil">
+      <button class="typeFilterChip tentamenResultFilterChip${tentamenResultFilter === "all" ? " active" : ""}" data-tentamen-result-filter="all">Semua (${total})</button>
+      <button class="typeFilterChip tentamenResultFilterChip${tentamenResultFilter === "wrong" ? " active" : ""}" data-tentamen-result-filter="wrong">Salah Saja (${wrongCount})</button>
+    </div>`;
+  }
   html += `<div class="reviewList">`;
   tentamenQuestions.forEach((q, idx) => {
+    if (tentamenResultFilter === "wrong" && tentamenIsCorrect(idx)) return;
     html += q.isIsian
       ? renderIsianCard(q, idx + 1, tentamenAnswers[idx])
       : renderQuestionCard(q, idx + 1, tentamenAnswers[idx], true);

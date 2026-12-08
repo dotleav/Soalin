@@ -39,6 +39,12 @@ function renderBrokenDeck(list) {
   `;
 }
 
+function qBookmarkBtnHtml(qId) {
+  if (typeof quizMode === "undefined" || quizMode !== "biasa") return "";
+  const marked = Array.isArray(biasaBookmarks) && biasaBookmarks.includes(qId);
+  return `<button type="button" class="qBookmarkBtn${marked ? " active" : ""}" data-bookmark-qid="${escapeAttr(qId)}" aria-pressed="${marked}" title="${marked ? "Hapus tanda soal" : "Tandai soal susah"}">${svgIcon("bookmark")}<span>${marked ? "Ditandai" : "Tandai"}</span></button>`;
+}
+
 // ── Render: kartu soal isian (textarea → submit → reveal kunci) ──────────
 // Dipakai di Mode Latihan & Mode Tentamen. answeredValue:
 //   undefined/null/""  → belum dijawab, tampilkan input
@@ -88,6 +94,7 @@ function renderIsianCard(q, qNum, answeredValue) {
         <span class="isianBadge">${svgIcon("pen")} Isian</span>
         ${(q.questionImages || []).length > 0 ? `<span class="imgBadge">${svgIcon("image")} Bergambar</span>` : ""}
         ${isAnswered ? `<span class="tapHint">${svgIcon("check")} Sudah dijawab</span>` : ""}
+        ${qBookmarkBtnHtml(q.id)}
       </div>
       <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
       ${(q.questionImages || []).map(src => cardImageHtml(src, "qImg", "gambar soal")).join("")}
@@ -187,6 +194,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     <div class="qCard${hasSideImg ? " qHasSideImg" : ""}" data-qid="${escapeAttr(q.id)}">
       <div class="qMeta">
         ${hasSideImg ? `<span class="imgBadge">${svgIcon("image")} Bergambar</span>` : ""}
+        ${qBookmarkBtnHtml(q.id)}
       </div>
       ${hasSideImg ? `<div class="qSplitGrid"><div class="qMediaCol">${imgsHtml}</div><div class="qBodyCol">${bodyHtml}</div></div>` : bodyHtml}
     </div>

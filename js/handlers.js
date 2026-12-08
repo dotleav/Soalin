@@ -33,6 +33,50 @@ function handleBiasaLoadMore() {
   biasaVisibleCount = Math.min(biasaVisibleCount + LOAD_BATCH, allQ.length);
   render();
 }
+function refreshBiasaFilterBar() {
+  if (typeof renderBiasaFilterBarHtml !== "function" || typeof computeBiasaAll !== "function") return;
+  const barHtml = renderBiasaFilterBarHtml(computeBiasaAll()).trim();
+  const curBar = app.querySelector(".typeFilterBar");
+  if (barHtml) {
+    const barTmp = document.createElement("div");
+    barTmp.innerHTML = barHtml;
+    const nextBar = barTmp.firstElementChild;
+    if (nextBar) {
+      if (curBar) curBar.replaceWith(nextBar);
+      else {
+        const anchor = app.querySelector(".doneBanner") || app.querySelector(".progressCard");
+        if (anchor) anchor.after(nextBar);
+      }
+      if (typeof attachBiasaFilterHandlers === "function") attachBiasaFilterHandlers(nextBar);
+    }
+  } else if (curBar) {
+    curBar.remove();
+  }
+}
+
+function toggleBiasaBookmark(qId) {
+  if (!qId) return;
+  if (!Array.isArray(biasaBookmarks)) biasaBookmarks = [];
+  const idx = biasaBookmarks.indexOf(qId);
+  if (idx >= 0) biasaBookmarks.splice(idx, 1);
+  else biasaBookmarks.push(qId);
+  saveBiasa();
+  if (biasaStatusFilter === "bookmarked") {
+    render();
+    return;
+  }
+  const btn = app.querySelector(`.qBookmarkBtn[data-bookmark-qid="${CSS.escape(qId)}"]`);
+  if (btn) {
+    const marked = biasaBookmarks.includes(qId);
+    btn.classList.toggle("active", marked);
+    btn.setAttribute("aria-pressed", String(marked));
+    btn.title = marked ? "Hapus tanda soal" : "Tandai soal susah";
+    const lbl = btn.querySelector("span");
+    if (lbl) lbl.textContent = marked ? "Ditandai" : "Tandai";
+  }
+  refreshBiasaFilterBar();
+}
+
 function handleAnswerBiasa(qId, letter) {
   if (biasaAnswersMap[qId] !== undefined && biasaAnswersMap[qId] !== null) return;
   const q = allQuestions.find(x => x.id === qId);
@@ -60,6 +104,7 @@ function handleAnswerBiasa(qId, letter) {
       if (trackerSub) trackerSub.innerHTML = `<span class="ok">${correctCount}</span>/<span class="bad">${answeredCount - correctCount}</span>`;
       const fill = app.querySelector(".progressFill");
       if (fill && totalQ > 0) fill.style.width = `${Math.round((answeredCount / totalQ) * 100)}%`;
+      refreshBiasaFilterBar();
       if (answeredCount === totalQ && totalQ > 0) render();
       return;
     }
@@ -149,7 +194,13 @@ function updateTimerDOM() {
 function handleStartTentamen() {
   // Soal rusak (isBroken) tidak dimasukkan ke Mode Tentamen (tidak punya konten yang valid).
   // Soal isian (isIsian) ikut disertakan — dinilai self-graded, lihat handleAnswerTentamenIsian().
-  const quizzable = allQuestions.filter(q => !q.isBroken);
+  const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
+  let quizzable = allQuestions.filter(q => !q.isBroken);
+  if (tentamenBookmarkedOnly) {
+    const markedQs = quizzable.filter(q => bmSet.has(q.id));
+    if (markedQs.length) quizzable = markedQs;
+  }
+  tentamenResultFilter = "all";
   const qs = tentamenShuffleOn ? shuffleArray(quizzable) : quizzable;
   if (!qs.length) return;
   if (cbtActive()) { cbtStartSession(qs); return; }
@@ -165,6 +216,7 @@ function handleStartTentamen() {
 }
 function handleResetTentamen() {
   tentamenState = "setup";
+  tentamenResultFilter = "all";
   tentamenQuestions = [];
   tentamenAnswers = [];
   stopTentamenTimerLoop();
@@ -279,3 +331,40 @@ document.addEventListener("click", (e) => {
   }
   render();
 });
+
+async function exportBiasaDocx(kind) {
+  if (typeof buildDocx !== "function" || typeof computeBiasaAll !== "function") return;
+  const allQ = computeBiasaAll();
+  const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
+  const list = allQ.filter(q => {
+    if (q.isBroken) return false;
+    if (kind === "bookmarked") return bmSet.has(q.id);
+    if (kind === "wrong") {
+      return !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer;
+    }
+    return false;
+  });
+  if (!list.length) return;
+  const label = kind === "bookmarked" ? "Ditandai" : "Salah";
+  const pkgTitle = (activePackage && activePackage.title) ? activePackage.title : "Soalin";
+  const blocks = [{ type: "p", text: `${pkgTitle} — Soal ${label} (${list.length} soal)`, bold: true }, { type: "p", text: "" }];
+  list.forEach((q, idx) => {
+    blocks.push({ type: "p", text: `${idx + 1}. ${q.question || ""}`, bold: true });
+    if (!q.isIsian && q.options) {
+      Object.entries(q.options).forEach(([letter, text]) => {
+        blocks.push({ type: "p", text: `${letter}. ${text || ""}` });
+      });
+    }
+    if (q.answer) blocks.push({ type: "p", text: `Kunci: ${q.answer}` });
+    if (q.explanation) blocks.push({ type: "p", text: `Penjelasan: ${q.explanation}` });
+    blocks.push({ type: "p", text: "" });
+  });
+  const blob = await buildDocx(blocks);
+  const slug = pkgTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "soalin";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${slug}-${label.toLowerCase()}.docx`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}

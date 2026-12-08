@@ -20,6 +20,7 @@ function saveBiasa() {
       answersMap: biasaAnswersMap,
       typeFilter: biasaTypeFilter,
       statusFilter: biasaStatusFilter,
+      bookmarks: biasaBookmarks,
     }));
   } catch { /* quota exceeded — abaikan diam-diam */ }
 }
@@ -52,13 +53,17 @@ let biasaShuffleOn = false;
 let biasaAnswersMap = {}; // id soal -> huruf jawaban
 let biasaVisibleCount = LOAD_BATCH;
 let biasaTypeFilter = "all"; // "all" | "mcq" | "isian" | "broken"
-let biasaStatusFilter = "all"; // "all" | "unanswered" | "wrong"
+let biasaStatusFilter = "all"; // "all" | "unanswered" | "wrong" | "bookmarked"
+let biasaBookmarks = []; // array of bookmarked q.id
+let biasaSearchQuery = "";
 let pickerSearchQuery = "";
 let shuffleOrderCache = {}; // cache urutan acak, biar stabil selama sesi
 
 // Mode Tentamen — ephemeral, tidak disimpan
 let tentamenState = "setup"; // "setup" | "running" | "finished"
 let tentamenShuffleOn = false;
+let tentamenBookmarkedOnly = false;
+let tentamenResultFilter = "all"; // "all" | "wrong"
 let tentamenDifficulty = "normal";
 let tentamenQuestions = [];
 let tentamenAnswers = []; // array sejajar index: huruf | "skipped" | null
@@ -297,6 +302,8 @@ function initBiasa() {
   }
   biasaTypeFilter = (saved && saved.typeFilter) || "all";
   biasaStatusFilter = (saved && saved.statusFilter) || "all";
+  biasaBookmarks = (saved && Array.isArray(saved.bookmarks)) ? saved.bookmarks : [];
+  biasaSearchQuery = "";
   biasaVisibleCount = LOAD_BATCH;
   biasaLoaded = true;
 }

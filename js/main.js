@@ -1,3 +1,21 @@
+function attachBiasaFilterHandlers(root = app) {
+  if (!root) return;
+  root.querySelectorAll(".typeFilterChip[data-type-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      biasaTypeFilter = btn.dataset.typeFilter || "all";
+      biasaVisibleCount = LOAD_BATCH;
+      render();
+    });
+  });
+  root.querySelectorAll(".statusFilterChip[data-status-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      biasaStatusFilter = btn.dataset.statusFilter || "all";
+      biasaVisibleCount = LOAD_BATCH;
+      render();
+    });
+  });
+}
+
 // ── Render utama ───────────────────────────────────────────────────────────
 function render() {
   syncThemeClass();
@@ -146,20 +164,65 @@ function attachHandlers() {
     window.scrollTo(0, 0);
   });
 
-  app.querySelectorAll(".typeFilterChip[data-type-filter]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      biasaTypeFilter = btn.dataset.typeFilter || "all";
+  attachBiasaFilterHandlers(app);
+  app.querySelectorAll(".qBookmarkBtn[data-bookmark-qid]").forEach(btn => {
+    btn.addEventListener("click", () => toggleBiasaBookmark(btn.dataset.bookmarkQid));
+  });
+
+  const latihanSearch = document.getElementById("latihanSearchInput");
+  if (latihanSearch) {
+    latihanSearch.addEventListener("input", () => {
+      const pos = latihanSearch.selectionStart;
+      biasaSearchQuery = latihanSearch.value;
       biasaVisibleCount = LOAD_BATCH;
+      render();
+      const next = document.getElementById("latihanSearchInput");
+      if (next) {
+        next.focus();
+        if (pos !== null) {
+          try { next.setSelectionRange(pos, pos); } catch {}
+        }
+      }
+    });
+  }
+
+  const jumpInput = document.getElementById("latihanJumpInput");
+  const jumpBtn = document.getElementById("latihanJumpBtn");
+  const doJump = () => {
+    if (!jumpInput) return;
+    const allQ = computeBiasaAll();
+    const n = parseInt(jumpInput.value, 10);
+    if (!n || n < 1 || n > allQ.length) return;
+    const targetQ = allQ[n - 1];
+    if (!targetQ) return;
+    biasaTypeFilter = "all";
+    biasaStatusFilter = "all";
+    biasaSearchQuery = "";
+    if (n > biasaVisibleCount) biasaVisibleCount = Math.min(allQ.length, Math.ceil(n / LOAD_BATCH) * LOAD_BATCH);
+    render();
+    requestAnimationFrame(() => {
+      const el = app.querySelector(`.qCard[data-qid="${CSS.escape(targetQ.id)}"]`) || app.querySelectorAll(".qCard")[n - 1];
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        el.classList.add("jumpHighlight");
+        setTimeout(() => el.classList.remove("jumpHighlight"), 1400);
+      }
+    });
+  };
+  if (jumpBtn) jumpBtn.addEventListener("click", doJump);
+  const exportDocxBtn = document.getElementById("exportBiasaDocxBtn");
+  if (exportDocxBtn) exportDocxBtn.addEventListener("click", () => exportBiasaDocx(biasaStatusFilter));
+  const bmToggle = document.getElementById("tentamenBookmarkToggle");
+  if (bmToggle) bmToggle.addEventListener("click", () => { tentamenBookmarkedOnly = !tentamenBookmarkedOnly; render(); });
+  app.querySelectorAll(".tentamenResultFilterChip[data-tentamen-result-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      tentamenResultFilter = btn.dataset.tentamenResultFilter || "all";
       render();
     });
   });
-  app.querySelectorAll(".statusFilterChip[data-status-filter]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      biasaStatusFilter = btn.dataset.statusFilter || "all";
-      biasaVisibleCount = LOAD_BATCH;
-      render();
-    });
-  });
+  if (jumpInput) jumpInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doJump(); } });
+
+
 
   const cbtFlagBtn = document.getElementById("cbtFlagBtn");
   if (cbtFlagBtn) cbtFlagBtn.addEventListener("click", () => {
