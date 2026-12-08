@@ -17,6 +17,7 @@ function computeBiasaAll() {
 function handleResetBiasa() {
   clearBiasa();
   biasaAnswersMap = {};
+  biasaStatusFilter = "all";
   biasaVisibleCount = LOAD_BATCH;
   shuffleOrderCache = {};
   render();

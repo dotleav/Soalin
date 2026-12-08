@@ -19,6 +19,7 @@ function saveBiasa() {
       shuffleOn: biasaShuffleOn,
       answersMap: biasaAnswersMap,
       typeFilter: biasaTypeFilter,
+      statusFilter: biasaStatusFilter,
     }));
   } catch { /* quota exceeded — abaikan diam-diam */ }
 }
@@ -51,6 +52,7 @@ let biasaShuffleOn = false;
 let biasaAnswersMap = {}; // id soal -> huruf jawaban
 let biasaVisibleCount = LOAD_BATCH;
 let biasaTypeFilter = "all"; // "all" | "mcq" | "isian" | "broken"
+let biasaStatusFilter = "all"; // "all" | "unanswered" | "wrong"
 let pickerSearchQuery = "";
 let shuffleOrderCache = {}; // cache urutan acak, biar stabil selama sesi
 
@@ -294,6 +296,7 @@ function initBiasa() {
     biasaAnswersMap = saved.answersMap || {};
   }
   biasaTypeFilter = (saved && saved.typeFilter) || "all";
+  biasaStatusFilter = (saved && saved.statusFilter) || "all";
   biasaVisibleCount = LOAD_BATCH;
   biasaLoaded = true;
 }

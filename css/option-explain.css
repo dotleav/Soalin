@@ -56,3 +56,21 @@ body.imgZoomOpen { overflow: hidden; }
   text-transform: none; letter-spacing: 0; transform: none; clip-path: none;
 }
 @keyframes imgZoomIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Gambar soal & penjelasan: tap-to-zoom dengan tombol 🔍 ────────────── */
+.cardImgWrap {
+  position: relative;
+  display: block;
+  margin-bottom: 14px;
+}
+.cardImgWrap .qImg,
+.cardImgWrap .exImg {
+  margin-bottom: 0;
+  cursor: zoom-in;
+}
+.cardImgZoom {
+  border: none;
+  padding: 0;
+  top: 8px;
+  right: 8px;
+}

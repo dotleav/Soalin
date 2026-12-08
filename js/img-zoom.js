@@ -106,6 +106,10 @@
       return;
     }
     const qImg = e.target.closest && e.target.closest(".qImg, .exImg");
-    if (qImg && qImg.src) openZoom(qImg.src);
+    if (qImg && qImg.src) {
+      e.preventDefault();
+      e.stopPropagation();
+      openZoom(qImg.src);
+    }
   }, true);
 })();

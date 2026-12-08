@@ -15,25 +15,25 @@ function renderBrokenDeck(list) {
     <div class="brokenReveal">
       <div class="tag">${svgIcon("bulb")} Penjelasan</div>
       ${q.explanation ? `<p class="brokenExp">${escapeHtml(q.explanation)}</p>` : ""}
-      ${eImgs.map(src => `<img class="exImg" src="${escapeAttr(src)}" alt="gambar penjelasan">`).join("")}
+      ${eImgs.map(src => cardImageHtml(src, "exImg", "gambar penjelasan")).join("")}
       ${hasExp ? "" : `<p class="noImg">(belum ada penjelasan di dokumen ini)</p>`}
     </div>` : "";
 
   return `
     <div class="brokenDeck">
-      <div class="brokenCard" data-broken-id="${escapeAttr(q.id)}">
+      <div class="brokenCard" data-broken-id="${escapeAttr(q.id)}" role="button" tabindex="0" aria-expanded="${open}" aria-label="Soal rusak ${brokenIdx + 1} dari ${n}, ketuk untuk ${open ? "menutup" : "melihat"} penjelasan">
         <div class="brokenMeta">
           <span class="brokenBadge">${svgIcon("warning")} Soal Rusak</span>
           <span class="tapHint">${open ? svgIcon("chevron-up") + " Tap lagi untuk tutup" : svgIcon("chevron-down") + " Tap untuk lihat penjelasan"}</span>
           <span class="brokenCount">${brokenIdx + 1} / ${n}</span>
         </div>
         <p class="brokenQ">${escapeHtml(q.question)}</p>
-        ${qImgs.map(src => `<img class="exImg" src="${escapeAttr(src)}" alt="gambar soal">`).join("")}
+        ${qImgs.map(src => cardImageHtml(src, "exImg", "gambar soal")).join("")}
         ${revealHtml}
       </div>
       <div class="brokenNav">
-        <button data-broken-nav="-1" ${brokenIdx === 0 ? "disabled" : ""}>${svgIcon("chevron-left")} Sebelumnya</button>
-        <button data-broken-nav="1" ${brokenIdx === n - 1 ? "disabled" : ""}>Berikutnya ${svgIcon("chevron-right")}</button>
+        <button data-broken-nav="-1" aria-label="Soal rusak sebelumnya" ${brokenIdx === 0 ? "disabled" : ""}>${svgIcon("chevron-left")} Sebelumnya</button>
+        <button data-broken-nav="1" aria-label="Soal rusak berikutnya" ${brokenIdx === n - 1 ? "disabled" : ""}>Berikutnya ${svgIcon("chevron-right")}</button>
       </div>
     </div>
   `;
@@ -90,7 +90,7 @@ function renderIsianCard(q, qNum, answeredValue) {
         ${isAnswered ? `<span class="tapHint">${svgIcon("check")} Sudah dijawab</span>` : ""}
       </div>
       <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
-      ${(q.questionImages || []).map(src => `<img class="qImg" src="${escapeAttr(src)}" alt="gambar soal">`).join("")}
+      ${(q.questionImages || []).map(src => cardImageHtml(src, "qImg", "gambar soal")).join("")}
       ${bodyHtml}
     </div>
   `;
@@ -98,8 +98,14 @@ function renderIsianCard(q, qNum, answeredValue) {
 
 // Gambar opsi (thumbnail berukuran wajar) + tombol 🔍. Tombol ini <span>, bukan <button>,
 // karena letaknya di dalam <button class="option">. Klik-nya ditangkap js/img-zoom.js.
+function zoomIconSvg() {
+  return `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.6 15.6 20.5 20.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`;
+}
 function optionImageHtml(src) {
-  return `<span class="optImgWrap"><img class="optImg" src="${escapeAttr(src)}" alt="gambar opsi" loading="lazy"><span class="optZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar" aria-label="Perbesar gambar"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.6 15.6 20.5 20.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></span></span>`;
+  return `<span class="optImgWrap"><img class="optImg" src="${escapeAttr(src)}" alt="gambar opsi" loading="lazy"><span class="optZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar" aria-label="Perbesar gambar">${zoomIconSvg()}</span></span>`;
+}
+function cardImageHtml(src, cls, alt) {
+  return `<span class="cardImgWrap"><img class="${cls}" src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy"><button type="button" class="optZoom cardImgZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar gambar" aria-label="Perbesar gambar">${zoomIconSvg()}</button></span>`;
 }
 
 // ── Render: kartu soal (dipakai di semua mode) ────────────────────────────
@@ -161,14 +167,14 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     <div class="explanation">
       <div class="tag">${svgIcon("image")} Gambar Penjelasan</div>
       ${q.explanation ? `<p>${escapeHtml(q.explanation)}</p>` : ""}
-      ${(q.explanationImages || []).map(src => `<img class="exImg" src="${escapeAttr(src)}" alt="gambar penjelasan">`).join("")}
+      ${(q.explanationImages || []).map(src => cardImageHtml(src, "exImg", "gambar penjelasan")).join("")}
     </div>
   ` : "";
 
   const qImgs = q.questionImages || [];
   const hasSideImg = qImgs.length > 0;
   const hasImgOpts = Object.keys(q.options || {}).some(l => (q.optionImages || {})[l]);
-  const imgsHtml = qImgs.map(src => `<img class="qImg" src="${escapeAttr(src)}" alt="gambar soal">`).join("");
+  const imgsHtml = qImgs.map(src => cardImageHtml(src, "qImg", "gambar soal")).join("");
   const bodyHtml = `
     <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
     ${hasSideImg ? "" : imgsHtml}

@@ -49,14 +49,18 @@ function render() {
 function attachHandlers() {
   // Soal rusak — tap untuk toggle reveal
   app.querySelectorAll(".brokenCard[data-broken-id]").forEach(card => {
-    card.addEventListener("click", () => {
+    const toggleBroken = () => {
       const id = card.dataset.brokenId;
-      if (brokenRevealed.has(id)) {
-        brokenRevealed.delete(id);
-      } else {
-        brokenRevealed.add(id);
-      }
+      if (brokenRevealed.has(id)) brokenRevealed.delete(id);
+      else brokenRevealed.add(id);
       render();
+    };
+    card.addEventListener("click", toggleBroken);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggleBroken();
+      }
     });
   });
 
@@ -149,6 +153,13 @@ function attachHandlers() {
       render();
     });
   });
+  app.querySelectorAll(".statusFilterChip[data-status-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      biasaStatusFilter = btn.dataset.statusFilter || "all";
+      biasaVisibleCount = LOAD_BATCH;
+      render();
+    });
+  });
 
   const cbtFlagBtn = document.getElementById("cbtFlagBtn");
   if (cbtFlagBtn) cbtFlagBtn.addEventListener("click", () => {
@@ -178,6 +189,24 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") { const b = document.getElementById("cbtPrevBtn"); if (b && !b.disabled) b.click(); return; }
     if (e.key === "ArrowRight") { const b = document.getElementById("cbtNextBtn"); if (b && !b.disabled) b.click(); return; }
     if ((e.key || "").toLowerCase() === "f") { const b = document.getElementById("cbtFlagBtn"); if (b) b.click(); return; }
+  }
+  if (quizMode === "biasa" && !document.body.classList.contains("imgZoomOpen")) {
+    if (app.querySelector(".brokenDeck")) {
+      if (e.key === "ArrowLeft") { const b = app.querySelector('[data-broken-nav="-1"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
+      if (e.key === "ArrowRight") { const b = app.querySelector('[data-broken-nav="1"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
+    }
+    const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
+    const letter = idxMap[(e.key || "").toLowerCase()];
+    if (letter) {
+      const cards = Array.from(app.querySelectorAll(".qCard[data-qid]"));
+      const targetCard = cards.find(c => {
+        const r = c.getBoundingClientRect();
+        return r.bottom > 80 && c.querySelector(`.option[data-letter="${letter}"]:not(.locked)`);
+      }) || cards.find(c => c.querySelector(`.option[data-letter="${letter}"]:not(.locked)`));
+      const opt = targetCard && targetCard.querySelector(`.option[data-letter="${letter}"]:not(.locked)`);
+      if (opt) opt.click();
+    }
+    return;
   }
   if (quizMode === "tentamen" && tentamenState === "running") {
     if (e.key === "Enter" && qPhase !== "answering" && !cbtActive()) {

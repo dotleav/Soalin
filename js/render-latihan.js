@@ -76,13 +76,23 @@ function renderBiasaMode() {
   const isianCount = allQ.filter(q => q.isIsian).length;
   const brokenCount = allQ.filter(q => q.isBroken).length;
   const typeCount = (mcqCount > 0 ? 1 : 0) + (isianCount > 0 ? 1 : 0) + (brokenCount > 0 ? 1 : 0);
+  const unansweredCount = allQ.filter(q => !q.isBroken && (biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null)).length;
+  const wrongCount = allQ.filter(q => !q.isBroken && !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer).length;
   if (biasaTypeFilter === "mcq" && mcqCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "isian" && isianCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "broken" && brokenCount === 0) biasaTypeFilter = "all";
+  if (biasaStatusFilter === "unanswered" && unansweredCount === 0) biasaStatusFilter = "all";
+  if (biasaStatusFilter === "wrong" && wrongCount === 0) biasaStatusFilter = "all";
   const filteredQ = allQ.filter(q => {
-    if (biasaTypeFilter === "mcq") return !q.isBroken && !q.isIsian;
-    if (biasaTypeFilter === "isian") return !!q.isIsian;
-    if (biasaTypeFilter === "broken") return !!q.isBroken;
+    if (biasaTypeFilter === "mcq" && (q.isBroken || q.isIsian)) return false;
+    if (biasaTypeFilter === "isian" && !q.isIsian) return false;
+    if (biasaTypeFilter === "broken" && !q.isBroken) return false;
+    if (biasaStatusFilter === "unanswered") {
+      return !q.isBroken && (biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null);
+    }
+    if (biasaStatusFilter === "wrong") {
+      return !q.isBroken && !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer;
+    }
     return true;
   });
   const visible = filteredQ.slice(0, biasaVisibleCount);
@@ -121,13 +131,25 @@ function renderBiasaMode() {
     `;
   }
 
-  if (typeCount > 1) {
-    html += `<div class="typeFilterBar" role="tablist" aria-label="Filter jenis soal">
-      <button class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
-      ${mcqCount ? `<button class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
-      ${isianCount ? `<button class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
-      ${brokenCount ? `<button class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
-    </div>`;
+  const showStatusBar = (mcqCount + isianCount) > 0 && (unansweredCount > 0 || wrongCount > 0);
+  if (typeCount > 1 || showStatusBar) {
+    html += `<div class="typeFilterBar" role="tablist" aria-label="Filter soal">`;
+    if (typeCount > 1) {
+      html += `
+        <button class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
+        ${mcqCount ? `<button class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
+        ${isianCount ? `<button class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
+        ${brokenCount ? `<button class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
+      `;
+    }
+    if (showStatusBar) {
+      html += `
+        <button class="typeFilterChip statusFilterChip${biasaStatusFilter === "all" ? " active" : ""}" data-status-filter="all">Semua Status</button>
+        ${unansweredCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "unanswered" ? " active" : ""}" data-status-filter="unanswered">Belum Dijawab (${unansweredCount})</button>` : ""}
+        ${wrongCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "wrong" ? " active" : ""}" data-status-filter="wrong">Salah (${wrongCount})</button>` : ""}
+      `;
+    }
+    html += `</div>`;
   }
 
   if (filteredQ.length === 0) {
@@ -140,10 +162,13 @@ function renderBiasaMode() {
   visible.forEach((q, idx) => {
     if (q.isBroken) {
       if (!deckShown) { html += renderBrokenDeck(allQ.filter(x => x.isBroken)); deckShown = true; }
-    } else if (q.isIsian) {
-      html += renderIsianCard(q, idx + 1, biasaAnswersMap[q.id]);
     } else {
-      html += renderQuestionCard(q, idx + 1, biasaAnswersMap[q.id], true);
+      const qNum = allQ.indexOf(q) + 1;
+      if (q.isIsian) {
+        html += renderIsianCard(q, qNum, biasaAnswersMap[q.id]);
+      } else {
+        html += renderQuestionCard(q, qNum, biasaAnswersMap[q.id], true);
+      }
     }
   });
   html += `</div>`;
