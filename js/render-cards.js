@@ -143,6 +143,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
   const isAnswered = chosen !== undefined && chosen !== null;
   const showState = revealAnswer && isAnswered;
   const oExp = q.optionExplanations || {};
+  const canStrike = ((typeof quizMode !== "undefined" && quizMode === "biasa" && !showState) || (typeof cbtActive === "function" && cbtActive() && !opts.lock));
 
   const optionsHtml = Object.entries(q.options).map(([letter, text]) => {
     let cls = "option";
@@ -151,6 +152,8 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     const locked = (opts.lock || (isAnswered && !opts.free)) ? " locked" : "";
     const imgSrc = (q.optionImages || {})[letter];
     if (imgSrc) cls += " hasImg";
+    const struck = canStrike && typeof isOptEliminated === "function" && isOptEliminated(q.id, letter);
+    if (struck) cls += " eliminated";
 
     if (!showState) {
       if (chosen === letter) cls += " selected";
@@ -183,6 +186,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
           ${expHtml}
         </span>
         ${icon}
+        ${canStrike ? `<span role="button" tabindex="0" class="optStrikeBtn" data-strike-qid="${escapeAttr(q.id)}" data-strike-letter="${escapeAttr(letter)}" title="${struck ? "Batal coret opsi" : "Coret opsi (eliminasi)"}" aria-label="${struck ? "Batal coret opsi" : "Coret opsi"} ${escapeAttr(letter)}">×</span>` : ""}
       </button>
     `;
   }).join("");

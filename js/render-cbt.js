@@ -170,6 +170,9 @@ function cbtStartSession(qs) {
   cbtTimeLeft = cbtSessionSec;
   cbtExpired = false;
   cbtFlagged = new Set();
+  tentamenStartedAt = Date.now();
+  lastExamElapsedSec = 0;
+  if (typeof eliminatedOpts !== "undefined") eliminatedOpts.clear();
   qPhase = "answering";
   tentamenState = "running";
   tentamenFadeKey = null;
@@ -212,6 +215,7 @@ function handleCbtAnswer(letter) {
   if (!q || q.isIsian) return;
   if (tentamenAnswers[currentIdx] === letter) return;
   tentamenAnswers[currentIdx] = letter;
+  if (q && typeof clearOptEliminated === "function") clearOptEliminated(q.id);
   render();
 }
 function handleCbtIsianInput(text) {
@@ -255,12 +259,15 @@ function handleCbtSubmit() {
   if (!cbtExpired && kosong > 0 && !window.confirm(`Masih ada ${kosong} soal yang belum dijawab. Kirim sekarang?`)) return;
   // Soal yang tidak terjawab dicatat "skipped" supaya tampil sebagai kosong, bukan salah.
   tentamenAnswers = tentamenAnswers.map((a, i) => (cbtIsAnswered(i) ? a : "skipped"));
+  lastExamElapsedSec = tentamenStartedAt ? Math.max(1, Math.round((Date.now() - tentamenStartedAt) / 1000)) : 0;
   tentamenState = "finished";
   stopTentamenTimerLoop();
+  const cbtAnsweredN = tentamenAnswers.filter(a => typeof a === "string" && a !== "skipped").length;
+  if (typeof recordStudyAnswer === "function" && cbtAnsweredN > 0) recordStudyAnswer(cbtAnsweredN);
   if (typeof recordTentamenScore === "function" && tentamenQuestions.length) {
     const cbtCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
     const cbtPct = Math.round((cbtCorrect / tentamenQuestions.length) * 100);
-    recordTentamenScore(cbtPct, cbtCorrect, tentamenQuestions.length, "CBT");
+    recordTentamenScore(cbtPct, cbtCorrect, tentamenQuestions.length, "CBT", lastExamElapsedSec);
   }
   render();
   window.scrollTo(0, 0);

@@ -20,6 +20,7 @@ function handleResetBiasa() {
   biasaStatusFilter = "all";
   biasaVisibleCount = LOAD_BATCH;
   shuffleOrderCache = {};
+  if (typeof eliminatedOpts !== "undefined") eliminatedOpts.clear();
   render();
 }
 function handleBiasaShuffleToggle() {
@@ -81,7 +82,9 @@ function handleAnswerBiasa(qId, letter) {
   if (biasaAnswersMap[qId] !== undefined && biasaAnswersMap[qId] !== null) return;
   const q = allQuestions.find(x => x.id === qId);
   biasaAnswersMap[qId] = letter;
+  if (typeof clearOptEliminated === "function") clearOptEliminated(qId);
   saveBiasa();
+  if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
   playSound(!!q && letter === q.answer);
 
   // Partial DOM update: perbarui kartu yang dijawab + tracker tanpa mengganti seluruh app.innerHTML
@@ -120,6 +123,7 @@ function handleAnswerIsian(qId, text) {
   if (!trimmed) return;
   biasaAnswersMap[qId] = trimmed;
   saveBiasa();
+  if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
   playSound(true);
   render();
 }
@@ -209,6 +213,9 @@ function handleStartTentamen() {
   currentIdx = 0;
   timeLeft = DIFFICULTY_CONFIG[tentamenDifficulty].timerSeconds;
   qPhase = "answering";
+  tentamenStartedAt = Date.now();
+  lastExamElapsedSec = 0;
+  if (typeof eliminatedOpts !== "undefined") eliminatedOpts.clear();
   tentamenState = "running";
   render();
   acquireWakeLock();
@@ -254,6 +261,7 @@ function handleAnswerTentamen(letter) {
   if (tentamenAnswers[currentIdx] !== null && tentamenAnswers[currentIdx] !== undefined) return;
   const q = tentamenQuestions[currentIdx];
   tentamenAnswers[currentIdx] = letter;
+  if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
   playSound(letter === q.answer);
   qPhase = "answered_manual";
   render();
@@ -266,6 +274,7 @@ function handleAnswerTentamenIsian(text) {
   const trimmed = (text || "").trim();
   if (!trimmed) return;
   tentamenAnswers[currentIdx] = trimmed;
+  if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
   playSound(true);
   qPhase = "answered_manual";
   render();
@@ -275,13 +284,14 @@ function advanceOrFinish() {
   tentamenReviewListOpen = false;
   if (tentamenAdvanceHandle) { clearTimeout(tentamenAdvanceHandle); tentamenAdvanceHandle = null; }
   if (currentIdx >= tentamenQuestions.length - 1) {
+    lastExamElapsedSec = tentamenStartedAt ? Math.max(1, Math.round((Date.now() - tentamenStartedAt) / 1000)) : 0;
     tentamenState = "finished";
     stopTentamenTimerLoop();
     if (typeof recordTentamenScore === "function" && tentamenQuestions.length) {
       const finCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
       const finPct = Math.round((finCorrect / tentamenQuestions.length) * 100);
       const modeLbl = (DIFFICULTY_CONFIG[tentamenDifficulty] && DIFFICULTY_CONFIG[tentamenDifficulty].label) || tentamenDifficulty;
-      recordTentamenScore(finPct, finCorrect, tentamenQuestions.length, modeLbl);
+      recordTentamenScore(finPct, finCorrect, tentamenQuestions.length, modeLbl, lastExamElapsedSec);
     }
   } else {
     currentIdx += 1;

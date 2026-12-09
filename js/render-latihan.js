@@ -56,6 +56,7 @@ function renderHeaderZone() {
           <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
           ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button>` : ""}
           ${showReset ? `<button class="resetBtn iconBtn" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
+          <button type="button" class="kbdHelpBtn" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
         </div>
       </div>`}
 
@@ -179,6 +180,7 @@ function renderBiasaMode() {
         <div class="latihanJumpGroup">
           <input type="number" id="latihanJumpInput" class="latihanJumpInput" min="1" max="${allQ.length}" placeholder="No." aria-label="Lompat ke nomor soal">
           <button type="button" id="latihanJumpBtn" class="latihanJumpBtn">Lompat</button>
+          ${unansweredCount > 0 ? `<button type="button" id="latihanNextUnansweredBtn" class="latihanJumpBtn jumpNextBtn" title="Lompat ke soal belum terjawab pertama">Lanjut (${unansweredCount})</button>` : ""}
           ${(biasaStatusFilter === "wrong" || biasaStatusFilter === "bookmarked") && filteredQ.length > 0 ? `<button type="button" id="exportBiasaDocxBtn" class="latihanJumpBtn" title="Ekspor soal ke Word (.docx)">${svgIcon("document")} .docx</button>` : ""}
           ${biasaStatusFilter === "wrong" && filteredQ.length > 0 ? `<button type="button" id="resetWrongBiasaBtn" class="latihanJumpBtn" title="Hapus jawaban salah agar bisa dikerjakan ulang">${svgIcon("reset")} Ulangi Salah</button>` : ""}
         </div>

@@ -50,11 +50,20 @@ function renderTentamenSetup() {
   </button>`;
   const hist = typeof getTentamenHistory === "function" ? getTentamenHistory() : [];
   if (hist.length > 0) {
+    const bars = hist.slice().reverse().map(h => {
+      const col = h.pct >= 80 ? "var(--correct)" : h.pct >= 60 ? "var(--accent)" : "var(--wrong)";
+      return `<span class="examSparkBar" style="height:${Math.max(12, h.pct)}%;background:${col};" title="${h.pct}% · ${escapeAttr(h.mode || "Ujian")}"></span>`;
+    }).join("");
     html += `<div class="examHistoryCard">
-      <div class="examHistoryTitle">Riwayat Ujian Terakhir</div>
+      <div class="examHistoryHead">
+        <div class="examHistoryTitle">Riwayat Ujian Terakhir</div>
+        <button type="button" class="examHistoryClearBtn" id="clearExamHistoryBtn" title="Hapus riwayat skor paket ini">Bersihkan</button>
+      </div>
+      ${hist.length >= 2 ? `<div class="examSparkline" aria-label="Grafik tren skor">${bars}</div>` : ""}
       <div class="examHistoryList">${hist.slice(0, 5).map(h => {
         const dt = h.at ? new Date(h.at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
-        return `<div class="examHistoryRow"><span class="examHistoryMode">${escapeHtml(h.mode || "Ujian")}</span><span class="examHistoryScore mono">${h.pct}% (${h.correct}/${h.total})</span><span class="examHistoryDate">${dt}</span></div>`;
+        const spd = h.avgSec > 0 ? ` · ~${h.avgSec}d/soal` : "";
+        return `<div class="examHistoryRow"><span class="examHistoryMode">${escapeHtml(h.mode || "Ujian")}</span><span class="examHistoryScore mono">${h.pct}% (${h.correct}/${h.total})${spd}</span><span class="examHistoryDate">${dt}</span></div>`;
       }).join("")}</div>
     </div>`;
   }
@@ -162,6 +171,7 @@ function renderTentamenResults() {
       <div class="pct" style="color:${gradeColor};">${pct}%</div>
       <div class="gradeLabel" style="color:${gradeColor};">${gradeLabel}</div>
       <div class="subline">${correct} dari ${total} soal benar</div>
+      ${lastExamElapsedSec > 0 && total > 0 ? `<div class="examSpeedLine mono">Selesai dalam ${fmtElapsedDur(lastExamElapsedSec)} · ~${Math.max(1, Math.round(lastExamElapsedSec / total))} dtk/soal</div>` : ""}
     </div>
   `;
 

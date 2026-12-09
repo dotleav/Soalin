@@ -158,6 +158,9 @@ function attachHandlers() {
     timeLeft = DIFFICULTY_CONFIG[tentamenDifficulty].timerSeconds;
     qPhase = "answering";
     tentamenState = "running";
+    tentamenStartedAt = Date.now();
+    lastExamElapsedSec = 0;
+    if (typeof eliminatedOpts !== "undefined") eliminatedOpts.clear();
     tentamenFadeKey = null;
     render();
     startTentamenTimerLoop();
@@ -214,6 +217,30 @@ function attachHandlers() {
   if (exportDocxBtn) exportDocxBtn.addEventListener("click", () => exportBiasaDocx(biasaStatusFilter));
   const resetWrongBtn = document.getElementById("resetWrongBiasaBtn");
   if (resetWrongBtn) resetWrongBtn.addEventListener("click", handleResetWrongBiasa);
+  const nextUnansBtn = document.getElementById("latihanNextUnansweredBtn");
+  if (nextUnansBtn) nextUnansBtn.addEventListener("click", () => {
+    const allQ = computeBiasaAll();
+    const idx = allQ.findIndex(q => !q.isBroken && (biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null));
+    if (idx < 0) return;
+    const targetQ = allQ[idx];
+    biasaTypeFilter = "all";
+    biasaStatusFilter = "all";
+    biasaSearchQuery = "";
+    if (idx + 1 > biasaVisibleCount) biasaVisibleCount = Math.min(allQ.length, Math.ceil((idx + 1) / LOAD_BATCH) * LOAD_BATCH);
+    render();
+    requestAnimationFrame(() => {
+      const el = app.querySelector(`.qCard[data-qid="${CSS.escape(targetQ.id)}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        el.classList.add("jumpHighlight");
+        setTimeout(() => el.classList.remove("jumpHighlight"), 1400);
+      }
+    });
+  });
+  const clearHistBtn = document.getElementById("clearExamHistoryBtn");
+  if (clearHistBtn) clearHistBtn.addEventListener("click", () => { if (typeof clearTentamenHistory === "function") clearTentamenHistory(); render(); });
+  const kbdHelpBtn = document.getElementById("kbdHelpBtn");
+  if (kbdHelpBtn) kbdHelpBtn.addEventListener("click", toggleKbdHelpModal);
   app.querySelectorAll("[data-note-qid]").forEach(el => {
     el.addEventListener("click", () => {
       const qId = el.dataset.noteQid;
@@ -270,11 +297,67 @@ function attachHandlers() {
   if (pkgSwitchBtn) pkgSwitchBtn.addEventListener("click", () => { pickerOpen = true; dropMsg = ""; render(); });
 }
 
+// ── Overlay Pintasan Keyboard (?) & Eliminasi Opsi (Strike-out) ──────────
+function toggleKbdHelpModal(forceClose) {
+  const existing = document.getElementById("kbdHelpModal");
+  if (existing) { existing.remove(); return; }
+  if (forceClose === true) return;
+  const bd = document.createElement("div");
+  bd.id = "kbdHelpModal";
+  bd.className = "kbdModalBackdrop";
+  bd.innerHTML = `
+    <div class="kbdModal" role="dialog" aria-modal="true" aria-label="Pintasan keyboard">
+      <div class="kbdModalHead">
+        <span>Pintasan Keyboard</span>
+        <button type="button" class="kbdModalClose" aria-label="Tutup">×</button>
+      </div>
+      <div class="kbdModalList">
+        <div class="kbdModalRow"><span><kbd>1</kbd>–<kbd>5</kbd> / <kbd>A</kbd>–<kbd>E</kbd></span><span>Pilih jawaban</span></div>
+        <div class="kbdModalRow"><span><kbd>Klik kanan</kbd> / <kbd>×</kbd></span><span>Coret opsi (eliminasi)</span></div>
+        <div class="kbdModalRow"><span><kbd>←</kbd> <kbd>→</kbd></span><span>Navigasi CBT &amp; Soal Rusak</span></div>
+        <div class="kbdModalRow"><span><kbd>F</kbd></span><span>Tandai ragu-ragu (CBT)</span></div>
+        <div class="kbdModalRow"><span><kbd>Enter</kbd></span><span>Lanjut soal (Tentamen)</span></div>
+        <div class="kbdModalRow"><span><kbd>?</kbd></span><span>Buka / tutup bantuan ini</span></div>
+        <div class="kbdModalRow"><span><kbd>Esc</kbd></span><span>Tutup overlay / zoom gambar</span></div>
+      </div>
+    </div>`;
+  bd.addEventListener("click", (ev) => {
+    if (ev.target === bd || ev.target.closest(".kbdModalClose")) bd.remove();
+  });
+  document.body.appendChild(bd);
+}
+
+app.addEventListener("click", (e) => {
+  const sb = e.target && e.target.closest ? e.target.closest(".optStrikeBtn") : null;
+  if (!sb) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const qId = sb.dataset.strikeQid;
+  const letter = sb.dataset.strikeLetter;
+  const struck = toggleOptEliminated(qId, letter);
+  const opt = sb.closest(".option");
+  if (opt) opt.classList.toggle("eliminated", struck);
+  sb.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
+}, true);
+
+app.addEventListener("contextmenu", (e) => {
+  const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
+  if (!opt || opt.classList.contains("locked")) return;
+  const strikeBtn = opt.querySelector(".optStrikeBtn");
+  if (!strikeBtn) return;
+  e.preventDefault();
+  const struck = toggleOptEliminated(opt.dataset.qid, opt.dataset.letter);
+  opt.classList.toggle("eliminated", struck);
+  strikeBtn.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
+});
+
 // ── Keyboard shortcuts untuk belajar di desktop ───────────────────────────
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (e.key === "?" || (e.shiftKey && e.key === "/")) { e.preventDefault(); toggleKbdHelpModal(); return; }
   if (pickerOpen || mpScreen) return;
 
   if (cbtActive() && tentamenState === "running") {

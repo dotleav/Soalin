@@ -596,3 +596,248 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
 .examHistoryMode { font-weight: 700; color: var(--text); }
 .examHistoryScore { color: var(--accent); font-weight: 700; margin-left: auto; }
 .examHistoryDate { color: var(--muted2); font-size: 0.74rem; }
+
+/* 14. Study Streak Banner, Picker Filter/Sort, Strike-out, Speed, Sparkline & Kbd Modal */
+.streakBanner {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+}
+.streakTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  margin-bottom: 8px;
+}
+.streakMain { color: var(--text-secondary); }
+.streakMain strong { color: var(--text); }
+.streakBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--card-soft);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.streakBadge.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.streakTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  overflow: hidden;
+}
+.streakFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.pkgToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.pkgFilterChips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pkgSortSelect {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.optStrikeBtn {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  color: var(--muted2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s, border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.option:hover .optStrikeBtn,
+.optStrikeBtn:focus-visible,
+.option.eliminated .optStrikeBtn {
+  opacity: 1;
+}
+.option.eliminated .optStrikeBtn {
+  border-color: var(--wrong);
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--wrong);
+}
+.option.eliminated .optText,
+.option.eliminated .letter {
+  opacity: 0.42;
+}
+.option.eliminated .optText {
+  text-decoration: line-through;
+}
+
+.jumpNextBtn {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.examSpeedLine {
+  margin-top: 8px;
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.examHistoryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.examHistoryHead .examHistoryTitle { margin-bottom: 0; }
+.examHistoryClearBtn {
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.examHistoryClearBtn:hover { border-color: var(--wrong); color: var(--wrong); }
+.examSparkline {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 36px;
+  padding: 6px 8px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--card-soft);
+  border: 1px solid var(--border-light);
+}
+.examSparkBar {
+  flex: 1 1 0;
+  min-width: 8px;
+  max-width: 28px;
+  border-radius: 3px 3px 0 0;
+  transition: opacity 0.15s;
+}
+.examSparkBar:hover { opacity: 0.8; }
+
+.kbdHelpBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--card-soft);
+  color: var(--muted);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.kbdHelpBtn:hover { border-color: var(--accent); color: var(--accent); }
+.kbdModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.kbdModal {
+  width: 100%;
+  max-width: 400px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+  color: var(--text);
+}
+.kbdModalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+.kbdModalClose {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.kbdModalList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kbdModalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.kbdModalRow kbd {
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.74rem;
+  color: var(--text);
+}

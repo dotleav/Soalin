@@ -60,6 +60,8 @@ let biasaNotes = {}; // q.id -> string
 let openNoteQid = null;
 let biasaSearchQuery = "";
 let pickerSearchQuery = "";
+let pickerFilter = "all"; // "all" | "incomplete" | "custom"
+let pickerSort = "default"; // "default" | "progress_asc" | "az"
 let shuffleOrderCache = {}; // cache urutan acak, biar stabil selama sesi
 
 // Mode Tentamen — ephemeral, tidak disimpan
@@ -81,6 +83,8 @@ let tentamenAdvanceHandle = null;
 // diklik. Ini akar dari "blink" tiap jawab: seluruh kartu soal fade-in
 // ulang padahal soalnya sama, cuma status jawabannya yang berubah.
 let tentamenFadeKey = null;
+let tentamenStartedAt = 0;
+let lastExamElapsedSec = 0;
 let tentamenReviewIdx = null;        // soal yang sedang ditinjau (null = soal berjalan)
 let tentamenReviewListOpen = false;  // daftar soal sebelumnya terbuka/tidak
 // Mode CBT (Other Modes → CBT) — ephemeral, tidak disimpan
@@ -389,10 +393,103 @@ function getTentamenHistory() {
     return Array.isArray(arr) ? arr : [];
   } catch { return []; }
 }
-function recordTentamenScore(pct, correct, total, modeLabel) {
+function recordTentamenScore(pct, correct, total, modeLabel, elapsedSec = 0) {
   try {
     const arr = getTentamenHistory();
-    arr.unshift({ pct, correct, total, mode: modeLabel || "Ujian", at: new Date().toISOString() });
+    const sec = Math.max(0, Math.round(elapsedSec || 0));
+    const avgSec = (total > 0 && sec > 0) ? Math.max(1, Math.round(sec / total)) : 0;
+    arr.unshift({ pct, correct, total, mode: modeLabel || "Ujian", elapsedSec: sec, avgSec, at: new Date().toISOString() });
     localStorage.setItem(examHistoryKey(), JSON.stringify(arr.slice(0, 8)));
   } catch {}
+}
+function clearTentamenHistory() {
+  try { localStorage.removeItem(examHistoryKey()); } catch {}
+}
+function fmtElapsedDur(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}j ${m}m`;
+  if (m > 0) return `${m}m ${r}d`;
+  return `${r} dtk`;
+}
+
+// ── Eliminasi opsi (strike-out distractor per sesi) ───────────────────────
+const eliminatedOpts = new Map();
+function isOptEliminated(qId, letter) {
+  const s = eliminatedOpts.get(qId);
+  return !!(s && s.has(letter));
+}
+function toggleOptEliminated(qId, letter) {
+  if (!qId || !letter) return false;
+  let s = eliminatedOpts.get(qId);
+  if (!s) { s = new Set(); eliminatedOpts.set(qId, s); }
+  if (s.has(letter)) { s.delete(letter); return false; }
+  s.add(letter);
+  return true;
+}
+function clearOptEliminated(qId) {
+  if (qId) eliminatedOpts.delete(qId);
+}
+
+// ── Target Harian & Study Streak ──────────────────────────────────────────
+const STREAK_KEY = "soalin_streak_v1";
+function localDateStr(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function getStudyStreak() {
+  const today = localDateStr();
+  const yestD = new Date(); yestD.setDate(yestD.getDate() - 1);
+  const yesterday = localDateStr(yestD);
+  const def = { target: 20, currentStreak: 0, longestStreak: 0, lastCompletedDate: "", todayDate: today, todayCount: 0 };
+  try {
+    const raw = localStorage.getItem(STREAK_KEY);
+    if (!raw) return def;
+    const p = JSON.parse(raw) || {};
+    const target = Math.min(200, Math.max(5, Number(p.target) || 20));
+    const todayCount = p.todayDate === today ? Math.max(0, Number(p.todayCount) || 0) : 0;
+    const last = String(p.lastCompletedDate || "");
+    let currentStreak = Math.max(0, Number(p.currentStreak) || 0);
+    if (last !== today && last !== yesterday) currentStreak = 0;
+    const longestStreak = Math.max(currentStreak, Number(p.longestStreak) || 0);
+    return { target, currentStreak, longestStreak, lastCompletedDate: last, todayDate: today, todayCount };
+  } catch { return def; }
+}
+function saveStudyStreak(st) {
+  try { localStorage.setItem(STREAK_KEY, JSON.stringify(st)); } catch {}
+}
+function recordStudyAnswer(count = 1) {
+  const n = Math.max(0, Math.round(count || 0));
+  if (!n) return getStudyStreak();
+  const st = getStudyStreak();
+  const today = st.todayDate;
+  const yestD = new Date(); yestD.setDate(yestD.getDate() - 1);
+  const yesterday = localDateStr(yestD);
+  st.todayCount += n;
+  if (st.todayCount >= st.target && st.lastCompletedDate !== today) {
+    st.currentStreak = (st.lastCompletedDate === yesterday) ? st.currentStreak + 1 : 1;
+    st.longestStreak = Math.max(st.longestStreak, st.currentStreak);
+    st.lastCompletedDate = today;
+  }
+  saveStudyStreak(st);
+  return st;
+}
+function setDailyTarget(n) {
+  const target = Math.min(200, Math.max(5, Math.round(Number(n) || 20)));
+  const st = getStudyStreak();
+  st.target = target;
+  const today = st.todayDate;
+  const yestD = new Date(); yestD.setDate(yestD.getDate() - 1);
+  const yesterday = localDateStr(yestD);
+  if (st.todayCount >= st.target && st.lastCompletedDate !== today) {
+    st.currentStreak = (st.lastCompletedDate === yesterday) ? st.currentStreak + 1 : 1;
+    st.longestStreak = Math.max(st.longestStreak, st.currentStreak);
+    st.lastCompletedDate = today;
+  }
+  saveStudyStreak(st);
+  return st;
 }

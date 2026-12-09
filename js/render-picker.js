@@ -77,6 +77,14 @@ function renderSettingsCard() {
           <button type="button" class="textSizeBtn${textSize === "lg" ? " active" : ""}" data-text-size="lg">Besar</button>
         </div>
       </div>
+      <div class="settingsRow">
+        <div class="settingsRowText">
+          <span class="settingsRowTitle">Target Soal Harian</span>
+        </div>
+        <div class="textSizeGroup" role="group" aria-label="Target soal harian">
+          ${(() => { const t = typeof getStudyStreak === "function" ? getStudyStreak().target : 20; return [10, 20, 30, 50].map(n => `<button type="button" class="textSizeBtn dailyTargetBtn${t === n ? " active" : ""}" data-daily-target="${n}">${n}</button>`).join(""); })()}
+        </div>
+      </div>
       ${renderAnswertoneCard()}
       <div class="backupRow">
         <button type="button" class="atBulkBtn" id="exportBackupBtn">Export Backup</button>
@@ -190,12 +198,22 @@ function getPkgProgressInfo(p) {
 }
 
 function renderPickerScreen() {
+  const streak = typeof getStudyStreak === "function" ? getStudyStreak() : { target: 20, currentStreak: 0, longestStreak: 0, todayCount: 0 };
+  const streakPct = streak.target > 0 ? Math.min(100, Math.round((streak.todayCount / streak.target) * 100)) : 0;
+  const pkgPctVal = (p) => { const pr = getPkgProgressInfo(p); return pr ? pr.pct : 0; };
   const grouped = {};
-  packageManifest.forEach((p) => {
-    if (!grouped[p.category]) grouped[p.category] = [];
-    grouped[p.category].push(p);
-  });
+  if (pickerFilter !== "custom") {
+    packageManifest.forEach((p) => {
+      if (pickerFilter === "incomplete" && pkgPctVal(p) >= 100) return;
+      if (!grouped[p.category]) grouped[p.category] = [];
+      grouped[p.category].push(p);
+    });
+  }
   const categories = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
+  categories.forEach((cat) => {
+    if (pickerSort === "az") grouped[cat].sort((a, b) => a.title.localeCompare(b.title));
+    else if (pickerSort === "progress_asc") grouped[cat].sort((a, b) => pkgPctVal(a) - pkgPctVal(b));
+  });
 
   let html = `
     <main class="wrap">
@@ -220,9 +238,28 @@ function renderPickerScreen() {
           <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
         </button>
       </div>
+      <div class="streakBanner">
+        <div class="streakTop">
+          <span class="streakMain">Target Hari Ini: <strong class="mono">${streak.todayCount}/${streak.target}</strong> soal</span>
+          <span class="streakBadge${streak.currentStreak > 0 ? " active" : ""}">${svgIcon("award")} ${streak.currentStreak} hari streak${streak.longestStreak > streak.currentStreak ? ` · terbaik ${streak.longestStreak}` : ""}</span>
+        </div>
+        <div class="streakTrack"><div class="streakFill" style="width:${streakPct}%;"></div></div>
+      </div>
       <div class="pkgSearchWrap">
         <span class="pkgSearchIcon" aria-hidden="true">${svgIcon("folder")}</span>
         <input type="search" id="pkgSearchInput" class="pkgSearchInput" value="${escapeAttr(pickerSearchQuery)}" placeholder="Cari paket soal atau kategori\u2026" aria-label="Cari paket soal">
+      </div>
+      <div class="pkgToolbar">
+        <div class="pkgFilterChips" role="group" aria-label="Filter paket">
+          <button type="button" class="typeFilterChip${pickerFilter === "all" ? " active" : ""}" data-pkg-filter="all">Semua</button>
+          <button type="button" class="typeFilterChip${pickerFilter === "incomplete" ? " active" : ""}" data-pkg-filter="incomplete">Belum Selesai</button>
+          <button type="button" class="typeFilterChip${pickerFilter === "custom" ? " active" : ""}" data-pkg-filter="custom">Custom</button>
+        </div>
+        <select id="pkgSortSelect" class="pkgSortSelect" aria-label="Urutkan paket">
+          <option value="default"${pickerSort === "default" ? " selected" : ""}>Urutan Default</option>
+          <option value="progress_asc"${pickerSort === "progress_asc" ? " selected" : ""}>Progress Terendah</option>
+          <option value="az"${pickerSort === "az" ? " selected" : ""}>Nama A–Z</option>
+        </select>
       </div>
       <div class="categoryList">
         ${renderCustomCard()}
@@ -293,6 +330,14 @@ function attachPickerHandlers() {
   const continueBtn = document.getElementById("pickerContinueBtn");
   if (continueBtn) continueBtn.addEventListener("click", () => { customSelect = null; pickerOpen = false; render(); });
 
+  app.querySelectorAll(".dailyTargetBtn[data-daily-target]").forEach((btn) => {
+    btn.addEventListener("click", () => { setDailyTarget(Number(btn.dataset.dailyTarget)); render(); });
+  });
+  app.querySelectorAll("[data-pkg-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => { pickerFilter = btn.dataset.pkgFilter || "all"; render(); });
+  });
+  const pkgSortSelect = document.getElementById("pkgSortSelect");
+  if (pkgSortSelect) pkgSortSelect.addEventListener("change", () => { pickerSort = pkgSortSelect.value || "default"; render(); });
   const pkgSearchInput = document.getElementById("pkgSearchInput");
   const applyPkgSearch = (raw) => {
     pickerSearchQuery = raw || "";
