@@ -89,8 +89,7 @@ function renderSettingsCard() {
       ${renderAnswertoneCard()}
       <div class="settingsRow">
         <div class="settingsRowText">
-          <span class="settingsRowTitle">${svgIcon("key")} Admin mode</span>
-          <span class="settingsRowDesc">${adminOn ? "Aktif \u00B7 Paket soal premium ditampilkan" : "Tampilkan paket soal premium"}</span>
+          <span class="settingsRowTitle">Admin mode</span>
         </div>
         <button type="button" class="atBulkBtn${adminOn ? " active" : ""}" id="adminModeToggleBtn">${adminOn ? "Nonaktifkan" : "Aktifkan"}</button>
       </div>
