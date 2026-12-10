@@ -34,6 +34,7 @@ let packageManifest = []; // diisi dari bank online (remote-bank.js)
 let activePackage = null; // entry paket yang lagi dipakai, atau null
 let pickerOpen = false; // true = layar pilih kategori/paket sedang ditampilkan
 let themeMenuOpen = false; // true = pilihan "Mode UI" (Terang/Gelap/Persona 5) lagi kebuka
+let adminGateOpen = false; // true = modal password Admin mode lagi kebuka
 let expandedCategories = new Set();
 
 // ── State: Custom Quiz — banyak kuis, diingat di IndexedDB (docx/pdf dikonversi di browser) ──

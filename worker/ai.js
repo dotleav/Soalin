@@ -1,8 +1,10 @@
 const CLASSAI_URL = "https://router.classai.id/v1/chat/completions";
 const AI_MODEL = "claude-haiku-5.5";
+const BANK_RAW_BASE = "https://raw.githubusercontent.com/dotleav/soalin-bank/main/";
 const ALLOWED = [
   "https://dotleav.github.io",
   "https://soalin.onrender.com",
+  "https://appassets.androidplatform.net",
   "http://localhost:8000",
   "http://127.0.0.1:8000",
   "http://localhost:3000",
@@ -25,6 +27,42 @@ function checkRateLimit(ip) {
   return true;
 }
 
+export function isValidBankPath(subpath) {
+  if (!subpath || typeof subpath !== "string") return false;
+  if (subpath.includes("..") || subpath.startsWith("/") || /[\r\n?#]/.test(subpath)) return false;
+  return subpath === "index.json" || subpath === "stacks.json" || /^(packages|images)\/[a-zA-Z0-9._ \/()-]+$/.test(subpath);
+}
+
+async function handleBankProxy(subpath, env, cors) {
+  if (!isValidBankPath(subpath)) {
+    return new Response(JSON.stringify({ error: "Path bank tidak valid." }), {
+      status: 400,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+  const headers = { "User-Agent": "soalin-worker" };
+  if (env.BANK_TOKEN) headers.Authorization = `Bearer ${env.BANK_TOKEN}`;
+  const ghRes = await fetch(encodeURI(BANK_RAW_BASE + subpath), { headers, signal: AbortSignal.timeout(10000) });
+  if (!ghRes.ok) {
+    return new Response(JSON.stringify({ error: `Bank error ${ghRes.status}` }), {
+      status: ghRes.status === 404 ? 404 : 502,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
+  const isJson = subpath.endsWith(".json");
+  const contentType = isJson
+    ? "application/json; charset=utf-8"
+    : (ghRes.headers.get("content-type") || "application/octet-stream");
+  return new Response(ghRes.body, {
+    status: 200,
+    headers: {
+      ...cors,
+      "Content-Type": contentType,
+      "Cache-Control": isJson ? "public, max-age=60" : "public, max-age=86400",
+    },
+  });
+}
+
 async function callClassaiWithRetry(apiKey, payload) {
   let lastRes = null;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -43,6 +81,7 @@ async function callClassaiWithRetry(apiKey, payload) {
 
 export default {
   async fetch(req, env) {
+    const url = new URL(req.url);
     const origin = req.headers.get("origin") || "";
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : "https://dotleav.github.io",
@@ -52,9 +91,15 @@ export default {
     const json = (body, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    if (req.method === "GET" && url.pathname.startsWith("/bank/")) {
+      const subpath = decodeURIComponent(url.pathname.slice("/bank/".length));
+      return handleBankProxy(subpath, env, cors);
+    }
+
     if (req.method === "GET") return json({ ok: true, model: AI_MODEL });
     if (origin && !ALLOWED.includes(origin)) return json({ error: "Origin tidak diizinkan." }, 403);
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
 
     const ip = req.headers.get("cf-connecting-ip") || "unknown";

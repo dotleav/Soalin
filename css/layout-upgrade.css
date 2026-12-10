@@ -841,3 +841,56 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   font-size: 0.74rem;
   color: var(--text);
 }
+
+/* ── Admin mode & Password Gate modal ── */
+.atBulkBtn.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  border-color: transparent;
+  color: #fff;
+}
+.adminGateDesc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+.adminGateInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card-soft);
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+}
+.adminGateInput:focus { border-color: var(--accent); }
+.adminGateInput.error {
+  border-color: var(--wrong);
+  animation: adminGateShake 0.3s;
+}
+@keyframes adminGateShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+.adminGateErr {
+  min-height: 18px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--wrong);
+  font-weight: 600;
+}
+.adminGateActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.adminGateSubmitBtn {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  border-color: transparent;
+  color: #fff;
+}
+.adminGateSubmitBtn:disabled { opacity: 0.6; cursor: wait; }

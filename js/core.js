@@ -11,6 +11,7 @@ const ACTIVE_PKG_KEY = "soalin_active_package";
 const MUTE_KEY = "soalin_muted";
 const THEME_KEY = "soalin_theme"; // "dark" | "light" | "p5"
 const VOLUME_KEY = "soalin_volume"; // "0".."1"
+const ADMIN_MODE_KEY = "soalin_admin_mode";
 
 const DIFFICULTY_CONFIG = {
   cheetah:  { label: "Cheetah",      sticker: "./images/modes/cheetah.webp",   timerSeconds: 30,  tentamen: true,  desc: "am fast boi",                                  color: "#f59e0b" },

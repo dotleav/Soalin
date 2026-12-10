@@ -20,6 +20,7 @@ const THEME_OPTIONS = [
 function renderSettingsCard() {
   const volPct = Math.round(volume * 100);
   const current = THEME_OPTIONS.find((o) => o.value === theme) || THEME_OPTIONS[1];
+  const adminOn = typeof isAdminMode === "function" && isAdminMode();
   return `
     <div class="settingsCard">
       <div class="sectionLabel">${svgIcon("settings")} Pengaturan</div>
@@ -86,6 +87,13 @@ function renderSettingsCard() {
         </div>
       </div>
       ${renderAnswertoneCard()}
+      <div class="settingsRow">
+        <div class="settingsRowText">
+          <span class="settingsRowTitle">${svgIcon("key")} Admin mode</span>
+          <span class="settingsRowDesc">${adminOn ? "Aktif \u00B7 Paket soal premium ditampilkan" : "Tampilkan paket soal premium"}</span>
+        </div>
+        <button type="button" class="atBulkBtn${adminOn ? " active" : ""}" id="adminModeToggleBtn">${adminOn ? "Nonaktifkan" : "Aktifkan"}</button>
+      </div>
       <div class="backupRow">
         <button type="button" class="atBulkBtn" id="exportBackupBtn">Export Backup</button>
         <label class="atBulkBtn" for="importBackupInput">Import Backup</label>
@@ -293,6 +301,24 @@ function renderPickerScreen() {
     html += `<button class="pickerCloseBtn iconBtn" id="pickerCloseBtn" title="Kembali ke paket saat ini" aria-label="Kembali ke paket saat ini">${svgIcon("chevron-left")} <span class="lbl">Kembali ke paket saat ini</span></button>`;
   }
   html += `</main>`;
+  if (typeof adminGateOpen !== "undefined" && adminGateOpen) {
+    html += `
+      <div class="kbdModalBackdrop" id="adminGateBackdrop" role="dialog" aria-modal="true" aria-labelledby="adminGateTitle">
+        <div class="kbdModal adminGateModal">
+          <div class="kbdModalHead">
+            <span id="adminGateTitle">${svgIcon("key")} Admin mode</span>
+            <button type="button" class="kbdModalClose" id="adminGateCloseBtn" aria-label="Tutup">&times;</button>
+          </div>
+          <p class="adminGateDesc">Masukkan password untuk melihat paket soal premium.</p>
+          <input id="adminGateInput" class="adminGateInput" type="password" placeholder="Masukkan password\u2026" autocomplete="current-password" />
+          <div class="adminGateErr" id="adminGateErr"></div>
+          <div class="adminGateActions">
+            <button type="button" class="atBulkBtn" id="adminGateCancelBtn">Batal</button>
+            <button type="button" class="atBulkBtn adminGateSubmitBtn" id="adminGateSubmitBtn">Masuk</button>
+          </div>
+        </div>
+      </div>`;
+  }
   return html;
 }
 
@@ -435,5 +461,64 @@ function attachPickerHandlers() {
     // Update label langsung tanpa render ulang, biar slider gak "lompat" pas ditarik.
     const valEl = document.getElementById("volumeVal");
     if (valEl) valEl.textContent = `${Math.round(volume * 100)}%`;
+  });
+
+  const adminToggleBtn = document.getElementById("adminModeToggleBtn");
+  if (adminToggleBtn) adminToggleBtn.addEventListener("click", async () => {
+    if (isAdminMode()) {
+      await disableAdminMode();
+      render();
+    } else {
+      adminGateOpen = true;
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById("adminGateInput");
+        if (inp) inp.focus();
+      }, 50);
+    }
+  });
+
+  const adminBackdrop = document.getElementById("adminGateBackdrop");
+  const closeAdminGate = () => { adminGateOpen = false; render(); };
+  if (adminBackdrop) adminBackdrop.addEventListener("click", (e) => {
+    if (e.target === adminBackdrop) closeAdminGate();
+  });
+  const adminCloseBtn = document.getElementById("adminGateCloseBtn");
+  if (adminCloseBtn) adminCloseBtn.addEventListener("click", closeAdminGate);
+  const adminCancelBtn = document.getElementById("adminGateCancelBtn");
+  if (adminCancelBtn) adminCancelBtn.addEventListener("click", closeAdminGate);
+
+  const submitAdminGate = async () => {
+    const inp = document.getElementById("adminGateInput");
+    const err = document.getElementById("adminGateErr");
+    const btn = document.getElementById("adminGateSubmitBtn");
+    if (!inp || !err || !btn) return;
+    if (!window.crypto || !crypto.subtle) {
+      err.textContent = "Butuh HTTPS atau localhost (Web Crypto tidak tersedia).";
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Memeriksa\u2026";
+    let ok = false;
+    try { ok = await verifyAdminPassword(inp.value); } catch { /* noop */ }
+    btn.disabled = false;
+    btn.textContent = "Masuk";
+    if (ok) {
+      adminGateOpen = false;
+      await enableAdminMode();
+      render();
+    } else {
+      inp.classList.add("error");
+      err.textContent = "Password salah. Coba lagi.";
+      setTimeout(() => inp.classList.remove("error"), 400);
+      inp.focus();
+    }
+  };
+  const adminSubmitBtn = document.getElementById("adminGateSubmitBtn");
+  if (adminSubmitBtn) adminSubmitBtn.addEventListener("click", submitAdminGate);
+  const adminGateInput = document.getElementById("adminGateInput");
+  if (adminGateInput) adminGateInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitAdminGate();
+    else if (e.key === "Escape") closeAdminGate();
   });
 }
