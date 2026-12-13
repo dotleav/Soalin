@@ -15,7 +15,7 @@ function fnSrc(name) {
   return src.slice(from, to);
 }
 const constSrc = [...src.matchAll(/^const (RECON_\w+|GEN_CAP|QSTART|AI_SYS_JSON) = [^\n]*$/gm)].map((m) => m[0]).join("\n");
-const FNS = ["aiJson", "chunkLines", "splitQuestionBlocks", "groupBlocks", "poolRun", "reconBatchOnce", "reconRun", "materiPlan", "materiRun"];
+const FNS = ["aiJson", "classifyDump", "chunkLines", "splitQuestionBlocks", "groupBlocks", "poolRun", "reconBatchOnce", "reconRun", "materiPlan", "materiRun"];
 
 // Muat fungsi asli dari file dalam konteks terisolasi; aiCall & reconPrompt dibuat palsu.
 function load(aiCallStub) {
@@ -23,7 +23,7 @@ function load(aiCallStub) {
     constSrc,
     ...FNS.map(fnSrc),
     `function reconPrompt(chunk, nos) { return "NOS:" + nos.join(",") + "\\n" + chunk; }`,
-    `({ splitQuestionBlocks, groupBlocks, poolRun, reconRun, materiPlan })`,
+    `({ classifyDump, splitQuestionBlocks, groupBlocks, poolRun, reconRun, materiPlan, GEN_CAP })`,
   ].join("\n");
   return vm.runInNewContext(code, { aiCall: aiCallStub });
 }
@@ -105,4 +105,27 @@ test("panggilan paralel dibatasi sesuai limit", async () => {
     active--;
   });
   assert.equal(peak, 3);
+});
+
+test("classifyDump mengenali format nomor/opsi huruf kecil dan No./Soal", () => {
+  const api = load(async () => "");
+  assert.equal(api.classifyDump(["No. 1. Pasien demam", "a. Malaria", "b. Tifoid", "2.Pasien batuk", "a. TB"]), "soal");
+});
+
+test("splitQuestionBlocks menjaga 50 soal meski penomoran berulang antar bagian", () => {
+  const api = load(async () => "");
+  const lines = [];
+  for (let sec = 0; sec < 2; sec++) {
+    for (let i = 1; i <= 25; i++) lines.push(`${i}. Soal bagian ${sec + 1} nomor ${i}`, "A. Opsi A", "B. Opsi B");
+  }
+  const blocks = api.splitQuestionBlocks(lines);
+  assert.equal(blocks.length, 50);
+  assert.equal(new Set(blocks.map((b) => b.no)).size, 50);
+});
+
+test("GEN_CAP mendukung minimal 50 soal dari materi", () => {
+  const api = load(async () => "");
+  assert.ok(api.GEN_CAP >= 50);
+  const plan = api.materiPlan(Array.from({ length: 60 }, (_, i) => i));
+  assert.ok(plan.reduce((a, p) => a + p.q, 0) >= 50);
 });

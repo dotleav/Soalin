@@ -17,11 +17,11 @@ const GEN_LABEL = { "5": "Membuat soal 5 opsi", "4": "Membuat soal 4 opsi", "tf"
 const AI_DL_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>`;
 
 // Batas pemrosesan: tiap panggilan AI memegang beberapa soal utuh (tidak pernah terpotong di tengah soal).
-const RECON_BATCH = 8;      // maksimal soal per panggilan
-const RECON_CHARS = 7000;   // maksimal karakter per panggilan
+const RECON_BATCH = 5;      // maksimal soal per panggilan
+const RECON_CHARS = 5500;   // maksimal karakter per panggilan
 const RECON_CONC = 4;       // panggilan AI paralel
-const GEN_CAP = 30;         // maksimal soal yang dibuat dari materi
-const QSTART = /^(\d{1,3})(?:[.)]\s|\s*\|)/;  // baris pembuka soal: "12. ..." atau "12 | ..."
+const GEN_CAP = 80;         // maksimal soal yang dibuat dari materi
+const QSTART = /^(?:(?:soal|no\.?)\s+)?(\d{1,3})(?:[.)](?=\s|$|[A-Za-z])|\s*\|)/i;  // baris pembuka soal: "12. ...", "No. 12.", atau "12 | ..."
 
 let uploads = [];          // [{ id, name, kind: "soal"|"materi", ext, savedAt, blob }]
 let uploadSel = null;      // id file yang sedang dipilih
@@ -120,8 +120,8 @@ async function dumpSource(buf) {
 
 // Soal = minimal 2 nomor soal + 2 opsi huruf, atau 2 baris kunci/tabel bernomor. Selain itu materi.
 function classifyDump(lines) {
-  const nums = lines.filter((l) => /^\d{1,3}[.)]\s/.test(l)).length;
-  const opts = lines.filter((l) => /^[A-E][.)]\s/.test(l)).length;
+  const nums = lines.filter((l) => QSTART.test(l)).length;
+  const opts = lines.filter((l) => /^(?:\([A-Ea-e]\)|[A-Ea-e][.):-])(?=\s|$)/.test(l)).length;
   const tabled = lines.filter((l) => /^(kunci|\d{1,3}\s*\|)/i.test(l)).length;
   return (nums >= 2 && opts >= 2) || tabled >= 2 ? "soal" : "materi";
 }
@@ -142,12 +142,13 @@ function chunkLines(lines, max = 8000) {
 function reconPrompt(chunk, nos) {
   return `Rekonstruksi soal ujian kedokteran berikut ke format kuis. Keluarkan SETIAP soal dari nomor ${nos.join(", ")}, satu per satu, tanpa ada yang terlewat. Jangan menambah nomor lain, jangan membuang nomor, dan jangan membuat soal baru.
 
-ATURAN OPSI
-1. Soal dengan 3 opsi atau lebih: TIDAK rusak. Pertahankan opsi asli, lalu tambahkan opsi buatanmu sendiri sampai total 5 opsi (A–E).
-2. Soal dengan 2 opsi: TIDAK rusak. Tambahkan opsi sampai total 5 (A–E).
-3. Soal dengan hanya 1 opsi dan opsi itu adalah kunci: TIDAK rusak. Buat 4 pengecoh sendiri sampai total 5 (A–E).
-4. Soal tanpa opsi sama sekali: rusak=true. Isi "stem" dengan teks soal asli dan "penjelasan" dengan penjelasan jawaban yang benar bila bisa disimpulkan dari teks. "opsi" dikosongkan.
-5. Pengecoh harus masuk akal, setopik, dan tidak boleh menjadi jawaban benar kedua.
+ATURAN OPSI & SOAL RUSAK (BAGIAN 2)
+1. Soal dengan 3 opsi atau lebih: TIDAK rusak (rusak=false). Pertahankan opsi asli, lalu tambahkan opsi buatanmu sendiri sampai total 5 opsi (A–E).
+2. Soal dengan 2 opsi: TIDAK rusak (rusak=false). Tambahkan opsi sampai total 5 (A–E).
+3. Soal dengan hanya 1 opsi dan opsi itu adalah kunci: TIDAK rusak (rusak=false). Buat 4 pengecoh sendiri sampai total 5 (A–E).
+4. Soal tanpa opsi di sumber, tetapi memiliki pertanyaan atau kasus klinis yang jelas dan bisa dijawab secara medis: TIDAK rusak (rusak=false). Pertahankan stem aslinya, lalu buat 5 opsi (A–E) beserta kunci dan penjelasannya.
+5. Kapan rusak=true (masuk Bagian 2): HANYA jika soal benar-benar tidak bisa dijawab atau tidak membentuk pertanyaan yang utuh — misalnya hanya menyebut potongan topik/kalimat singkat (contoh: "membahas tentang diabetes", "tentang anatomi jantung"), kehilangan kalimat inti, atau bergantung pada gambar/tabel yang tidak ada di teks. Untuk kasus ini, set rusak=true, "opsi": {}, isi "stem" dengan teks asli, dan "penjelasan" dengan catatan singkat apa yang kurang.
+6. Pengecoh harus masuk akal, setopik, dan tidak boleh menjadi jawaban benar kedua.
 
 ANTI-KEBOCORAN
 - Hapus semua penanda jawaban dari stem dan opsi, misalnya "(benar)", "(kunci)", "(jawaban)", tanda bintang, tanda panah, atau keterangan unik yang hanya dimiliki kunci.
@@ -269,10 +270,21 @@ function reconBuild(soal, isian, images) {
 // Blok soal = satu baris bernomor + semua baris sesudahnya sampai nomor berikutnya.
 // Soal tidak pernah terpotong di tengah, dan soal yang gagal tidak dibuang diam-diam.
 function splitQuestionBlocks(lines) {
-  const blocks = [], pre = [];
+  const blocks = [], pre = [], used = new Set();
+  let maxNo = 0;
   for (const l of lines) {
     const m = l.match(QSTART);
-    if (m) blocks.push({ no: Number(m[1]), lines: [l] });
+    if (m) {
+      let no = Number(m[1]);
+      let line = l;
+      if (used.has(no)) {
+        no = maxNo + 1;
+        line = l.replace(QSTART, (full, num) => full.replace(num, String(no)));
+      }
+      used.add(no);
+      if (no > maxNo) maxNo = no;
+      blocks.push({ no, lines: [line] });
+    }
     else if (blocks.length) blocks[blocks.length - 1].lines.push(l);
     else pre.push(l);
   }
@@ -336,13 +348,19 @@ async function reconRun(dump, progress) {
   });
   if (failed === batches.length) throw firstErr;
 
-  // Nomor yang belum kembali dari AI: ulangi dengan kelompok lebih kecil.
+  // Nomor yang belum kembali dari AI: ulangi dengan kelompok lebih kecil, lalu 1-per-1 jika masih ada.
   const missing = blocks.filter((b) => !got.has(b.no));
   if (missing.length) {
     progress(`Mengulang ${missing.length} soal yang belum terbaca…`);
-    await poolRun(groupBlocks(missing, 4, 5000), RECON_CONC, async (b) => {
-      try { take(await reconBatchOnce(b)); } catch { /* dihitung sebagai belum terbaca di bawah */ }
+    await poolRun(groupBlocks(missing, 2, 3500), RECON_CONC, async (b) => {
+      try { take(await reconBatchOnce(b)); } catch { /* dicoba ulang satuan di bawah */ }
     });
+    const stillMissing = blocks.filter((b) => !got.has(b.no));
+    if (stillMissing.length) {
+      await poolRun(groupBlocks(stillMissing, 1, 3500), RECON_CONC, async (b) => {
+        try { take(await reconBatchOnce(b)); } catch { /* dihitung sebagai belum terbaca di bawah */ }
+      });
+    }
   }
 
   // Yang tetap tidak terbaca tidak dibuang: masuk sebagai soal rusak berisi teks aslinya.
@@ -373,16 +391,26 @@ function materiPlan(chunks, cap = GEN_CAP) {
 }
 
 async function materiRun(dump, mkPrompt, progress) {
-  const all = chunkLines(dump.lines, 9000);
-  const plan = materiPlan(all);
+  const all = chunkLines(dump.lines, 5000);
+  const cap = Math.min(GEN_CAP, Math.max(8, all.length * 6));
+  const basePlan = materiPlan(all, cap);
+  const plan = [];
+  for (const item of basePlan) {
+    let rem = item.q;
+    while (rem > 0) {
+      const q = Math.min(8, rem);
+      plan.push({ c: item.c, q });
+      rem -= q;
+    }
+  }
   const parts = [];
   let done = 0;
   await poolRun(plan, RECON_CONC, async ({ c, q }, i) => {
-    try { parts[i] = aiJson(await aiCall(AI_SYS_JSON, mkPrompt(c, q), Math.min(8000, 400 * q + 800))); }
+    try { parts[i] = aiJson(await aiCall(AI_SYS_JSON, mkPrompt(c, q), Math.min(8000, 600 * q + 800))); }
     catch { /* bagian yang gagal dilewati; soal dari bagian lain tetap dipakai */ }
     progress(`Membuat soal ${++done}/${plan.length}…`);
   });
-  return { parts: parts.filter(Boolean), sampled: all.length > plan.length };
+  return { parts: parts.filter(Boolean), sampled: all.length > basePlan.length };
 }
 
 // ── Simpan kuis hasil AI sebagai Custom Quiz (memakai jalur IndexedDB yang sama dengan .docx) ──
