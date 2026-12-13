@@ -3,7 +3,7 @@
 // Jika repo soalin-bank di-private, Worker Cloudflare mem-proxy lewat /bank/.
 const BANK_PROXY_BASE = "https://soalin.whyutakethisusername.workers.dev/bank/";
 const BANK_DIRECT_BASE = "https://raw.githubusercontent.com/dotleav/soalin-bank/main/";
-let activeBankBase = BANK_DIRECT_BASE;
+let activeBankBase = BANK_PROXY_BASE;
 const BANK_TIMEOUT_MS = 8000;
 
 // Tier yang boleh dimuat: reguler saja, atau reguler + premium saat Admin mode aktif.
@@ -113,7 +113,13 @@ async function loadRemoteIndex() {
 // Gambar di JSON disimpan relatif ("images/packages/...") seperti di app lokal.
 // Di sini diubah jadi URL absolut ke bank.
 function bankAbsolutizeImages(v) {
-  if (typeof v === "string") return v.startsWith("images/") ? activeBankBase + v : v;
+  if (typeof v === "string") {
+    if (v.startsWith(BANK_DIRECT_BASE)) return activeBankBase + v.slice(BANK_DIRECT_BASE.length);
+    if (v.startsWith("./images/")) return activeBankBase + v.slice(2);
+    if (v.startsWith("/images/")) return activeBankBase + v.slice(1);
+    if (v.startsWith("images/")) return activeBankBase + v;
+    return v;
+  }
   if (Array.isArray(v)) return v.map(bankAbsolutizeImages);
   if (v && typeof v === "object") {
     const out = {};

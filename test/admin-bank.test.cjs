@@ -94,3 +94,27 @@ test("worker/ai.js isValidBankPath memblokir path traversal dan path di luar whi
   assert.equal(mod.isValidBankPath(".git/config"), false);
   assert.equal(mod.isValidBankPath("/index.json"), false);
 });
+
+test("bankAbsolutizeImages default ke proxy dan menormalisasi berbagai format path gambar", () => {
+  const { ctx } = loadRemoteBankContext([]);
+  const out = ctx.bankAbsolutizeImages({
+    questionImages: [
+      "images/packages/neuro/q1.png",
+      "./images/packages/neuro/q2.png",
+      "/images/packages/neuro/q3.png",
+      "https://raw.githubusercontent.com/dotleav/soalin-bank/main/images/packages/neuro/q4.png",
+    ],
+  });
+  assert.deepEqual([...out.questionImages], [
+    "https://soalin.whyutakethisusername.workers.dev/bank/images/packages/neuro/q1.png",
+    "https://soalin.whyutakethisusername.workers.dev/bank/images/packages/neuro/q2.png",
+    "https://soalin.whyutakethisusername.workers.dev/bank/images/packages/neuro/q3.png",
+    "https://soalin.whyutakethisusername.workers.dev/bank/images/packages/neuro/q4.png",
+  ]);
+});
+
+test("worker/ai.js isValidBankPath mengizinkan karakter nama file gambar umum namun menolak backslash", async () => {
+  const mod = await import(path.join(root, "worker/ai.js"));
+  assert.equal(mod.isValidBankPath("images/packages/neuro/fig & diagram + [1].png"), true);
+  assert.equal(mod.isValidBankPath("images\\packages\\q1.png"), false);
+});

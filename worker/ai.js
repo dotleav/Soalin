@@ -27,10 +27,22 @@ function checkRateLimit(ip) {
   return true;
 }
 
+const BANK_MIME_BY_EXT = {
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+  ".bmp": "image/bmp",
+  ".avif": "image/avif",
+};
+
 export function isValidBankPath(subpath) {
   if (!subpath || typeof subpath !== "string") return false;
-  if (subpath.includes("..") || subpath.startsWith("/") || /[\r\n?#]/.test(subpath)) return false;
-  return subpath === "index.json" || subpath === "stacks.json" || /^(packages|images)\/[a-zA-Z0-9._ \/()-]+$/.test(subpath);
+  if (subpath.includes("..") || subpath.startsWith("/") || /[\\\r\n\0?#]/.test(subpath)) return false;
+  return subpath === "index.json" || subpath === "stacks.json" || /^(packages|images)\/[^?#\r\n\\]+$/.test(subpath);
 }
 
 async function handleBankProxy(subpath, env, cors) {
@@ -42,7 +54,8 @@ async function handleBankProxy(subpath, env, cors) {
   }
   const headers = { "User-Agent": "soalin-worker" };
   if (env.BANK_TOKEN) headers.Authorization = `Bearer ${env.BANK_TOKEN}`;
-  const ghRes = await fetch(encodeURI(BANK_RAW_BASE + subpath), { headers, signal: AbortSignal.timeout(10000) });
+  const encodedPath = subpath.split("/").map(encodeURIComponent).join("/");
+  const ghRes = await fetch(BANK_RAW_BASE + encodedPath, { headers, signal: AbortSignal.timeout(15000) });
   if (!ghRes.ok) {
     return new Response(JSON.stringify({ error: `Bank error ${ghRes.status}` }), {
       status: ghRes.status === 404 ? 404 : 502,
@@ -50,9 +63,10 @@ async function handleBankProxy(subpath, env, cors) {
     });
   }
   const isJson = subpath.endsWith(".json");
-  const contentType = isJson
-    ? "application/json; charset=utf-8"
-    : (ghRes.headers.get("content-type") || "application/octet-stream");
+  const extMatch = subpath.toLowerCase().match(/\.[a-z0-9]+$/);
+  const contentType = (extMatch && BANK_MIME_BY_EXT[extMatch[0]])
+    || ghRes.headers.get("content-type")
+    || "application/octet-stream";
   return new Response(ghRes.body, {
     status: 200,
     headers: {
