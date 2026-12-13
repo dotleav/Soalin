@@ -131,6 +131,11 @@ function attachHandlers() {
     else { tentamenShuffleOn = !tentamenShuffleOn; render(); }
   });
 
+  const pomoBtn = document.getElementById("pomoBtn");
+  if (pomoBtn && typeof pomoToggle === "function") {
+    pomoBtn.addEventListener("click", () => pomoToggle());
+    pomoBtn.addEventListener("contextmenu", (e) => { e.preventDefault(); pomoReset(); });
+  }
   const optShuffleBtn = document.getElementById("optShuffleBtn");
   if (optShuffleBtn && typeof setOptShuffle === "function") optShuffleBtn.addEventListener("click", () => {
     setOptShuffle(!optShuffleOn);
@@ -431,6 +436,12 @@ document.addEventListener("click", (e) => {
   const aiBtn = e.target.closest?.("[data-ai-explain]");
   if (aiBtn && typeof askAiExplain === "function") {
     askAiExplain(aiBtn.dataset.aiExplain);
+    return;
+  }
+  const confBtn = e.target.closest?.("[data-conf-idx]");
+  if (confBtn && typeof setTentamenConfidence === "function") {
+    setTentamenConfidence(Number(confBtn.dataset.confIdx), confBtn.dataset.confVal);
+    render();
     return;
   }
   const srsBtn = e.target.closest?.("[data-srs-qid]");

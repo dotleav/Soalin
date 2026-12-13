@@ -56,6 +56,7 @@ function renderHeaderZone() {
           <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
           ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button><button class="shuffleBtn iconBtn${typeof optShuffleOn !== "undefined" && optShuffleOn ? " active" : ""}" id="optShuffleBtn" aria-pressed="${typeof optShuffleOn !== "undefined" && optShuffleOn}" aria-label="Acak opsi" title="Acak urutan opsi A–E"><span class="lbl">Opsi ${typeof optShuffleOn !== "undefined" && optShuffleOn ? "Acak" : "Urut"}</span></button>` : ""}
           ${showReset ? `<button class="resetBtn iconBtn" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
+          <button class="shuffleBtn iconBtn${typeof pomoActive !== "undefined" && pomoActive ? " active" : ""}" id="pomoBtn" title="Timer Pomodoro (klik mulai/jeda, klik kanan reset)"><span class="lbl mono" id="pomoLabel">${typeof pomoPhase !== "undefined" && pomoPhase === "break" ? "Istirahat" : "Fokus"} ${typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00"}</span></button>
           <button type="button" class="kbdHelpBtn" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
         </div>
       </div>`}

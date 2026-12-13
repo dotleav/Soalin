@@ -54,6 +54,7 @@ function renderMpJoin() {
         <button class="mpShuffleRow${mpShuffle ? " on" : ""}" data-mp-act="toggleshuffle">
           <span>${svgIcon("shuffle")} Acak urutan soal</span><span class="mpSwitch${mpShuffle ? " on" : ""}"></span>
         </button>
+        ${mpDiff !== "cbt" ? `<button class="mpShuffleRow${typeof mpFastMode !== "undefined" && mpFastMode ? " on" : ""}" data-mp-act="togglefast"><span>${svgIcon("timer")} Mode Adu Cepat (bonus kecepatan)</span><span class="mpSwitch${typeof mpFastMode !== "undefined" && mpFastMode ? " on" : ""}"></span></button>` : ""}
         <button class="mpCreateBtn" data-mp-act="create" style="background:${dcfg.color};" ${mpBusy ? "disabled" : ""}>${svgIcon("play")} Buat room <img class="startSticker" src="${dcfg.sticker}" alt="" aria-hidden="true"></button>
       </div>
     </main>`;
@@ -248,9 +249,12 @@ function renderMpEnded() {
   if (!mpIsHost && mpRoom.meta?.cbt) return renderMpCbtEnded();
   if (mpIsHost) {
     const board = mpLeaderboard();
+    const unit = mpRoom.meta?.fastMode ? " pts" : `/${mpRoom.meta.count}`;
     const rows = board.map((b, k) => `
-      <div class="mpRow"><span>${k + 1}. ${escapeHtml(b.name)}</span><span class="mono">${b.score}/${mpRoom.meta.count}</span></div>`).join("");
-    return `<div class="sectionLabel">Papan skor</div>${rows || `<p class="mpSub">Belum ada pemain.</p>`}${mpMostMissedHtml()}`;
+      <div class="mpRow"><span>${k + 1}. ${escapeHtml(b.name)}</span><span class="mono">${b.score}${unit}</span></div>`).join("");
+    const missedHtml = mpMostMissedHtml();
+    const rematchBtn = missedHtml ? `<button class="mpPrimary" data-mp-act="rematch">${svgIcon("reset")} Rematch Soal Salah</button>` : "";
+    return `<div class="sectionLabel">Papan skor</div>${rows || `<p class="mpSub">Belum ada pemain.</p>`}${missedHtml}${rematchBtn}`;
   }
   return `
     <div class="sectionLabel">Selesai!</div>

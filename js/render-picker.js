@@ -113,7 +113,15 @@ function renderSettingsCard() {
 function renderCustomCard() {
   const selecting = customSelect !== null;
   const picked = customSelect || new Set();
-  const list = customQuizzes.map((rec) => {
+  const tags = [...new Set(customQuizzes.map((r) => r.tag).filter(Boolean))].sort();
+  if (customTagFilter !== "all" && !tags.includes(customTagFilter)) customTagFilter = "all";
+  const tagBar = tags.length ? `
+    <div class="customTagBar">
+      <button type="button" class="typeFilterChip${customTagFilter === "all" ? " active" : ""}" data-custom-tag="all">Semua</button>
+      ${tags.map((t) => `<button type="button" class="typeFilterChip${customTagFilter === t ? " active" : ""}" data-custom-tag="${escapeAttr(t)}">${escapeHtml(t)}</button>`).join("")}
+    </div>` : "";
+  const shown = customTagFilter === "all" ? customQuizzes : customQuizzes.filter((r) => r.tag === customTagFilter);
+  const list = shown.map((rec) => {
     const id = CUSTOM_PREFIX + rec.id;
     const active = !selecting && activePackage?.id === id;
     const on = picked.has(rec.id);
@@ -121,10 +129,10 @@ function renderCustomCard() {
         <div class="customRow${selecting ? " selecting" : ""}${on ? " picked" : ""}">
           <button class="packageItem${active ? " active" : ""}" data-pkg="${escapeAttr(id)}" data-rec="${escapeAttr(rec.id)}">
             ${selecting ? `<span class="selBox" aria-hidden="true">${on ? svgIcon("check") : ""}</span>` : ""}
-            <span class="pkgTitle">${escapeHtml(rec.title)}</span>
+            <span class="pkgTitle">${rec.tag ? `<span class="customTagPill">${escapeHtml(rec.tag)}</span> ` : ""}${escapeHtml(rec.title)}</span>
             <span class="pkgMeta">${rec.count} soal \u00B7 ${formatDateShort(rec.savedAt)}</span>
           </button>
-          ${selecting ? "" : `<button class="resetBtn customDlBtn" data-dl-quiz="${escapeAttr(rec.id)}" title="Unduh .docx">${AI_DL_ICON}</button><button class="resetBtn customDelBtn" data-del-custom="${escapeAttr(rec.id)}" title="Hapus kuis">${svgIcon("trash")}</button>`}
+          ${selecting ? "" : `<button class="resetBtn customTagBtn" data-tag-custom="${escapeAttr(rec.id)}" title="Atur folder/tag">${svgIcon("folder")}</button><button class="resetBtn customDlBtn" data-dl-csv="${escapeAttr(rec.id)}" title="Ekspor .csv">CSV</button><button class="resetBtn customDlBtn" data-dl-quiz="${escapeAttr(rec.id)}" title="Unduh .docx">${AI_DL_ICON}</button><button class="resetBtn customDelBtn" data-del-custom="${escapeAttr(rec.id)}" title="Hapus kuis">${svgIcon("trash")}</button>`}
         </div>`;
   }).join("");
   const head = selecting
@@ -141,13 +149,14 @@ function renderCustomCard() {
   return `
     <div class="categoryGroup">
       ${head}
+      ${tagBar}
       ${list}
-      <input type="file" id="customInput" accept=".docx,.pdf" multiple hidden>
+      <input type="file" id="customInput" accept=".docx,.pdf,.csv" multiple hidden>
       <label class="dropZone" for="customInput">
         <span class="dropIcon">${svgIcon("document")}</span>
         <span class="dropTitle">Tambah kuis custom disini</span>
         <span class="dropSub">Drag &amp; drop</span>
-        <span class="dropFormats"><code>.docx</code><code>.pdf</code></span>
+        <span class="dropFormats"><code>.docx</code><code>.pdf</code><code>.csv</code></span>
       </label>
       ${renderUploadPanel()}
       <a class="templateLink" href="https://drive.google.com/drive/folders/1WSxodjrD3jGzQKj0DBROVTUo7I5iBAun?usp=sharing" target="_blank" rel="noopener">Download template disini</a>
@@ -614,6 +623,24 @@ function attachPickerHandlers() {
       mixedCbtStartBtn.disabled = false;
       mixedCbtStartBtn.textContent = `Mulai CBT (${mixedCbtSelected.size})`;
     }
+  });
+
+
+  app.querySelectorAll("[data-custom-tag]").forEach((btn) => {
+    btn.addEventListener("click", () => { customTagFilter = btn.dataset.customTag || "all"; render(); });
+  });
+  app.querySelectorAll("[data-tag-custom]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const rec = customRec(btn.dataset.tagCustom);
+      if (!rec) return;
+      const next = window.prompt("Masukkan nama folder / tag (kosongkan untuk hapus):", rec.tag || "");
+      if (next === null) return;
+      await setCustomTag(rec.id, next);
+      render();
+    });
+  });
+  app.querySelectorAll("[data-dl-csv]").forEach((btn) => {
+    btn.addEventListener("click", () => downloadQuizCsvById(btn.dataset.dlCsv));
   });
 
   const statsModalBtn = document.getElementById("statsModalBtn");

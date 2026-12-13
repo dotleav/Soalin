@@ -72,6 +72,17 @@ function renderTentamenSetup() {
 }
 
 // ── Render: Tentamen — running ────────────────────────────────────────────
+function confBarHtml(idx) {
+  if (typeof tentamenConfidence === "undefined") return "";
+  const cur = tentamenConfidence[idx] || null;
+  return `
+    <div class="confRow">
+      <span class="confLbl">Keyakinan:</span>
+      <button type="button" class="confBtn${cur === "sure" ? " active sure" : ""}" data-conf-idx="${idx}" data-conf-val="sure">Yakin</button>
+      <button type="button" class="confBtn${cur === "guess" ? " active guess" : ""}" data-conf-idx="${idx}" data-conf-val="guess">Nebak</button>
+    </div>`;
+}
+
 function renderTentamenRunning() {
   const q = tentamenQuestions[currentIdx];
   if (!q) return `<div class="empty">Tidak ada soal.</div>`;
@@ -121,9 +132,9 @@ function renderTentamenRunning() {
   if (viewing !== null) {
     html += tentamenReviewViewerHtml(viewing);
   } else {
-    html += q.isIsian
+    html += (q.isIsian
       ? renderIsianCard(q, qNum, tentamenAnswers[currentIdx])
-      : renderQuestionCard(q, qNum, tentamenAnswers[currentIdx], qPhase !== "answering");
+      : renderQuestionCard(q, qNum, tentamenAnswers[currentIdx], qPhase !== "answering")) + confBarHtml(currentIdx);
   }
 
   if (isTimeout) {

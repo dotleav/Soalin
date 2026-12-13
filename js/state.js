@@ -78,6 +78,8 @@ let tentamenResultFilter = "all"; // "all" | "wrong"
 let tentamenDifficulty = "normal";
 let tentamenQuestions = [];
 let tentamenAnswers = []; // array sejajar index: huruf | "skipped" | null
+let tentamenConfidence = []; // "sure" | "guess" | null
+let customTagFilter = "all";
 let currentIdx = 0;
 let timeLeft = 0;
 let qPhase = "answering"; // "answering" | "answered_manual" | "answered_timeout"
@@ -117,6 +119,7 @@ function resetQuizStateForNewPackage() {
   tentamenState = "setup";
   tentamenQuestions = [];
   tentamenAnswers = [];
+  tentamenConfidence = [];
   shuffleOrderCache = {};
   brokenRevealed.clear();
   brokenIdx = 0;
@@ -181,7 +184,7 @@ function prepareCustomQs(rec) {
 // Indeks kuis custom: ringan (tanpa soal & gambar), satu kunci. Boot hanya membaca ini;
 // isi lengkap satu kuis dibaca saat kuis dibuka (loadCustomFull).
 const CUSTOM_INDEX_KEY = "cqindex";
-const customMeta = (rec, key) => ({ id: rec.id, title: rec.title, count: rec.questions.length, savedAt: rec.savedAt || 0, key });
+const customMeta = (rec, key) => ({ id: rec.id, title: rec.title, count: rec.questions.length, savedAt: rec.savedAt || 0, tag: rec.tag || "", key });
 
 async function saveCustomIndex() {
   const list = customQuizzes.filter((r) => !r.transient).map(({ transient, ...m }) => m);
@@ -222,18 +225,18 @@ async function loadCustomFull(recId) {
 
 // Pilih/seret satu atau beberapa file → konversi → simpan sebagai kuis baru (tidak menimpa kuis lain).
 async function handleDocx(fileList) {
-  const files = [...fileList].filter((f) => /\.(docx|pdf)$/i.test(f.name));
+  const files = [...fileList].filter((f) => /\.(docx|pdf|csv)$/i.test(f.name));
   pickerOpen = true; // pesan (proses/gagal) harus kelihatan walau lagi di tengah kuis
-  if (!files.length) { dropMsg = "[warn] Pilih file Word (.docx) atau PDF (.pdf)."; render(); return; }
+  if (!files.length) { dropMsg = "[warn] Pilih file Word (.docx), PDF (.pdf), atau CSV (.csv)."; render(); return; }
   const msgs = [];
   let last = null;
   for (const file of files) {
     dropMsg = [...msgs, `[wait] Mengonversi ${file.name}…`].join("\n");
     render();
     try {
-      const { questions, blobs, stats } = await convertDocx(await file.arrayBuffer());
+      const { questions, blobs, stats } = /\.csv$/i.test(file.name) ? parseCsvQuestions(await file.text()) : await convertDocx(await file.arrayBuffer());
       if (!stats.normal && !stats.rusak && !stats.isian) throw new Error("Tidak ada soal terdeteksi. Format: 1. Soal / A. … E. / Kunci: X / {penjelasan}");
-      const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: file.name.replace(/\.(docx|pdf)$/i, ""), questions, blobs, savedAt: Date.now() };
+      const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: file.name.replace(/\.(docx|pdf|csv)$/i, ""), questions, blobs, savedAt: Date.now() };
       let saved = true;
       await idb("readwrite", (st) => st.put(rec, "cq:" + rec.id)).catch(() => { saved = false; });
       customQuizzes.unshift({ ...customMeta(rec, "cq:" + rec.id), transient: !saved });
@@ -699,4 +702,173 @@ function computeGlobalStats() {
     .sort((a, b) => a.pct - b.pct);
   const overallPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
   return { totalAnswered, totalCorrect, overallPct, categories, examHistory: examHistory.slice(0, 15) };
+}
+
+// ── Confidence Tagging (Yakin vs Nebak) & Blind Spots ─────────────────────
+function setTentamenConfidence(idx, val) {
+  if (idx < 0 || idx >= tentamenQuestions.length) return;
+  tentamenConfidence[idx] = tentamenConfidence[idx] === val ? null : val;
+}
+function getConfidenceSummary() {
+  let sureRight = 0, sureWrong = 0, guessRight = 0, guessWrong = 0;
+  const blindSpots = [];
+  for (let i = 0; i < tentamenQuestions.length; i++) {
+    const conf = tentamenConfidence[i];
+    if (!conf) continue;
+    const ans = tentamenAnswers[i];
+    const q = tentamenQuestions[i];
+    const ok = typeof ans === "string" && ans !== "skipped" && (q?.isIsian ? true : ans === q?.answer);
+    if (conf === "sure") {
+      if (ok) sureRight++;
+      else { sureWrong++; blindSpots.push(i); }
+    } else if (conf === "guess") {
+      if (ok) guessRight++;
+      else guessWrong++;
+    }
+  }
+  return { sureRight, sureWrong, guessRight, guessWrong, blindSpots };
+}
+
+// ── Timer Pomodoro di Header ──────────────────────────────────────────────
+let pomoActive = false;
+let pomoPhase = "focus"; // "focus" | "break"
+let pomoLeftSec = 25 * 60;
+let pomoHandle = null;
+
+function pomoFmt(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function pomoUpdateDom() {
+  const lbl = document.getElementById("pomoLabel");
+  const btn = document.getElementById("pomoBtn");
+  if (lbl) lbl.textContent = `${pomoPhase === "break" ? "Istirahat" : "Fokus"} ${pomoFmt(pomoLeftSec)}`;
+  if (btn) btn.classList.toggle("active", pomoActive);
+}
+function pomoStop() {
+  pomoActive = false;
+  if (pomoHandle) { clearInterval(pomoHandle); pomoHandle = null; }
+  pomoUpdateDom();
+}
+function pomoReset() {
+  pomoStop();
+  pomoPhase = "focus";
+  pomoLeftSec = 25 * 60;
+  pomoUpdateDom();
+}
+function pomoToggle() {
+  if (pomoActive) { pomoStop(); return; }
+  pomoActive = true;
+  pomoHandle = setInterval(() => {
+    if (!pomoActive) return;
+    pomoLeftSec = Math.max(0, pomoLeftSec - 1);
+    if (pomoLeftSec === 0) {
+      pomoPhase = pomoPhase === "focus" ? "break" : "focus";
+      pomoLeftSec = pomoPhase === "break" ? 5 * 60 : 25 * 60;
+      pomoUpdateDom();
+      if (typeof playBeep === "function" && !isMuted) { try { playBeep(true); } catch {} }
+      return;
+    }
+    pomoUpdateDom();
+  }, 1000);
+  pomoUpdateDom();
+}
+
+// ── Impor / Ekspor CSV (Anki-compatible) ──────────────────────────────────
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [], cur = "", inQ = false;
+  const src = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (inQ) {
+      if (c === '"' && src[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') inQ = false;
+      else cur += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === "," || c === "\t") { row.push(cur.trim()); cur = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && src[i + 1] === "\n") i++;
+        row.push(cur.trim());
+        if (row.some(Boolean)) rows.push(row);
+        row = []; cur = "";
+      } else cur += c;
+    }
+  }
+  row.push(cur.trim());
+  if (row.some(Boolean)) rows.push(row);
+  return rows;
+}
+
+function parseCsvQuestions(text) {
+  const rows = parseCsvRows(text);
+  if (!rows.length) return { questions: [], blobs: [], stats: { normal: 0, rusak: 0, isian: 0, images: 0, skippedExt: [] } };
+  const head = rows[0].map((c) => c.toLowerCase());
+  const hasHeader = /^(question|soal|pertanyaan|front|depan)$/.test(head[0] || "");
+  const data = hasHeader ? rows.slice(1) : rows;
+  const questions = [];
+  let normal = 0, isian = 0;
+  data.forEach((r, idx) => {
+    const stem = (r[0] || "").trim();
+    if (!stem) return;
+    if (r.length <= 3) {
+      const ans = (r[1] || "").trim();
+      if (!ans) return;
+      isian++;
+      questions.push({ id: `QI${idx + 1}`, category: "Flashcards", question: stem, questionImages: [], options: {}, answer: ans, explanation: (r[2] || "").trim(), explanationImages: [], isBroken: false, isIsian: true, aiGrade: false });
+      return;
+    }
+    const letters = ["A", "B", "C", "D", "E"];
+    const options = {};
+    for (let j = 0; j < 5; j++) {
+      const val = (r[1 + j] || "").trim();
+      if (val) options[letters[j]] = val;
+    }
+    const ansRaw = (r[6] || "A").trim().toUpperCase();
+    const answer = options[ansRaw] ? ansRaw : Object.keys(options)[0] || "A";
+    if (Object.keys(options).length >= 2) {
+      normal++;
+      questions.push({ id: `Q${idx + 1}`, category: "", question: stem, questionImages: [], options, optionExplanations: {}, answer, explanation: (r[7] || "").trim(), explanationImages: [], isBroken: false });
+    }
+  });
+  return { questions, blobs: [], stats: { normal, rusak: 0, isian, images: 0, skippedExt: [] } };
+}
+
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function quizToCsv(rec) {
+  const lines = [["question", "A", "B", "C", "D", "E", "answer", "explanation"].join(",")];
+  for (const q of (rec?.questions || [])) {
+    if (q.isBroken) continue;
+    const o = q.options || {};
+    lines.push([q.question, o.A || "", o.B || "", o.C || "", o.D || "", o.E || "", q.answer || "", q.explanation || ""].map(csvCell).join(","));
+  }
+  return "\uFEFF" + lines.join("\r\n");
+}
+async function downloadQuizCsvById(recId) {
+  const rec = await loadCustomFull(recId);
+  if (!rec) return;
+  const blob = new Blob([quizToCsv(rec)], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${String(rec.title || "kuis").replace(/[\\/:*?"<>|]+/g, "_")}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+// ── Folder / Tag Custom Quiz ──────────────────────────────────────────────
+async function setCustomTag(recId, tag) {
+  const clean = String(tag || "").trim().slice(0, 24);
+  const meta = customRec(recId);
+  if (!meta) return;
+  meta.tag = clean;
+  const full = await loadCustomFull(recId);
+  if (full) {
+    full.tag = clean;
+    await idb("readwrite", (st) => st.put(full, meta.key)).catch(() => {});
+  }
+  await saveCustomIndex();
 }

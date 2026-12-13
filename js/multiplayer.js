@@ -12,7 +12,8 @@ let mpRoomCode = "";
 let mpPendingCode = "";
 let mpIsHost = false;
 let mpDiff = "bekicot";   // tingkat kesulitan yang dipilih host saat buat room
-let mpShuffle = false;   // host: acak urutan soal saat buat room
+let mpShuffle = false;
+let mpFastMode = false;   // host: acak urutan soal saat buat room
 let mpServerOffset = 0;   // selisih jam server vs perangkat (ms)
 let mpRoom = { meta: null, state: null, questions: [], players: {}, reveal: {}, answers: {} };
 let mpLocalQs = [];       // host saja: soal lengkap dengan kunci
@@ -135,10 +136,11 @@ function mpGenCode() {
 }
 
 // ── Host: buat room dari paket yang sedang aktif ─────────────────────────
-async function mpCreateRoom() {
+async function mpCreateRoom(overrideQs = null, overrideTitle = null) {
   await mpInit();
-  if (!activePackage) throw new Error("Pilih paket soal dulu");
-  const qs = allQuestions.filter((q) => !q.isBroken && !q.isIsian);
+  const basePkg = activePackage || (overrideQs ? { id: "__rematch__", title: overrideTitle || "Rematch Soal Salah" } : null);
+  if (!basePkg) throw new Error("Pilih paket soal dulu");
+  const qs = (overrideQs || allQuestions).filter((q) => !q.isBroken && !q.isIsian);
   if (!qs.length) throw new Error("Paket ini tidak punya soal pilihan ganda");
   const cfg = DIFFICULTY_CONFIG[mpDiff] || DIFFICULTY_CONFIG.bekicot;
 
@@ -174,14 +176,15 @@ async function mpCreateRoom() {
   await mpDb().ref().update({
     [`rooms/${code}/meta`]: {
       hostUid: mpUid,
-      packageId: activePackage.id,
-      title: activePackage.title,
+      packageId: basePkg.id,
+      title: overrideTitle || basePkg.title,
       count: qs.length,
       difficulty: mpDiff,
       timerSeconds: cfg.timerSeconds,
       cbt: mpDiff === "cbt",
       cbtSec: mpDiff === "cbt" ? cbtTimeLimitSec : 0,
       shuffled: mpShuffle,
+      fastMode: mpFastMode && mpDiff !== "cbt",
       order,
       createdAt: firebase.database.ServerValue.TIMESTAMP,
     },
@@ -317,6 +320,7 @@ function mpAnswer(letter) {
   if (cbt ? (mpRoom.players?.[mpUid]?.done || prev === letter) : prev !== undefined) return;
   mpMyAnswers[i] = letter;
   try { localStorage.setItem(mpAnswersKey(), JSON.stringify(mpMyAnswers)); } catch { /* noop */ }
+  if (mpRoom.meta?.fastMode && !cbt) mpDb().ref(`rooms/${mpRoomCode}/answerTimes/${i}/${mpUid}`).set(mpNow()).catch(() => {});
   mpDb().ref(`rooms/${mpRoomCode}/answers/${i}/${mpUid}`).set(letter).catch((err) => {
     if (prev === undefined) delete mpMyAnswers[i]; else mpMyAnswers[i] = prev;
     try { localStorage.setItem(mpAnswersKey(), JSON.stringify(mpMyAnswers)); } catch { /* noop */ }
@@ -440,12 +444,20 @@ function mpHostClose() {
 
 function mpLeaderboard() {
   const scores = {};
+  const fast = !!mpRoom.meta?.fastMode;
+  const timerMs = (mpRoom.meta?.timerSeconds || 0) * 1000;
   Object.keys(mpRoom.players || {}).forEach((uid) => { scores[uid] = 0; });
   Object.keys(mpRoom.answers || {}).forEach((i) => {
     if (!mpRoom.reveal?.[i]) return;
     const key = mpLocalQs[i]?.answer;
+    const times = (mpRoom.answerTimes && mpRoom.answerTimes[i]) || {};
+    const order = fast ? Object.entries(mpCurrentPicks(i)).filter(([, l]) => l === key).sort((a, b) => (times[a[0]] || 1e15) - (times[b[0]] || 1e15)) : [];
     Object.entries(mpCurrentPicks(i)).forEach(([uid, letter]) => {
-      scores[uid] = (scores[uid] || 0) + (letter === key ? 1 : 0);
+      if (letter !== key) return;
+      if (!fast) { scores[uid] = (scores[uid] || 0) + 1; return; }
+      const rank = order.findIndex(([u]) => u === uid);
+      const bonus = timerMs > 0 && times[uid] ? Math.max(0, 50 - rank * 15) : Math.max(10, 50 - rank * 15);
+      scores[uid] = (scores[uid] || 0) + 100 + bonus;
     });
   });
   return Object.entries(scores)
@@ -465,6 +477,21 @@ async function mpAct(act, el) {
       case "toggleshuffle":
         mpShuffle = !mpShuffle;
         break;
+      case "togglefast":
+        mpFastMode = !mpFastMode;
+        break;
+      case "rematch": {
+        const players = Object.keys(mpRoom?.players || {});
+        const missed = mpLocalQs.filter((q, idx) => {
+          const rev = mpRoom.reveal?.[idx];
+          const ansMap = mpRoom.answers?.[idx] || {};
+          return rev && players.some((u) => ansMap[u] && ansMap[u] !== rev.answer);
+        });
+        if (!missed.length) throw new Error("Tidak ada soal salah untuk diulang.");
+        mpBusy = true; render();
+        await mpCreateRoom(missed, `${mpRoom.meta?.title || "Mabar"} (Rematch)`);
+        break;
+      }
       case "pickdiff":
         mpDiff = el.dataset.diff;
         break;
