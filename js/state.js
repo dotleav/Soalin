@@ -35,6 +35,11 @@ let activePackage = null; // entry paket yang lagi dipakai, atau null
 let pickerOpen = false; // true = layar pilih kategori/paket sedang ditampilkan
 let themeMenuOpen = false; // true = pilihan "Mode UI" (Terang/Gelap/Persona 5) lagi kebuka
 let adminGateOpen = false; // true = modal password Admin mode lagi kebuka
+let mixedCbtOpen = false;
+let statsModalOpen = false;
+let mixedCbtSelected = new Set();
+let mixedCbtCount = 50;
+let mixedCbtMinutes = 90;
 let expandedCategories = new Set();
 
 // ── State: Custom Quiz — banyak kuis, diingat di IndexedDB (docx/pdf dikonversi di browser) ──
@@ -493,4 +498,205 @@ function setDailyTarget(n) {
   }
   saveStudyStreak(st);
   return st;
+}
+
+// ── Spaced Repetition (SM-2) ──────────────────────────────────────────────
+const SRS_KEY = "soalin_srs_v1";
+function srsLoad() {
+  try {
+    const raw = localStorage.getItem(SRS_KEY);
+    const p = raw ? JSON.parse(raw) : {};
+    return p && typeof p === "object" ? p : {};
+  } catch { return {}; }
+}
+function srsSave(map) {
+  try { localStorage.setItem(SRS_KEY, JSON.stringify(map)); } catch { /* noop */ }
+}
+function srsKey(qid, pkgId = activePackage?.id) {
+  return `${pkgId || "global"}::${qid}`;
+}
+function srsGet(qid, pkgId = activePackage?.id) {
+  return srsLoad()[srsKey(qid, pkgId)] || null;
+}
+function srsComputeNext(prev, quality, now = Date.now()) {
+  const cur = prev || { reps: 0, intervalMin: 0, ease: 2.5 };
+  let ease = Math.max(1.3, (cur.ease || 2.5) + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+  let reps = quality < 3 ? 0 : (cur.reps || 0) + 1;
+  let intervalMin;
+  if (quality <= 1) intervalMin = 1;
+  else if (quality === 3) intervalMin = reps <= 1 ? 60 : Math.max(60, Math.round((cur.intervalMin || 60) * 1.4));
+  else intervalMin = reps <= 1 ? 1440 : (reps === 2 ? 4320 : Math.round((cur.intervalMin || 1440) * ease));
+  return { reps, intervalMin, ease: Math.round(ease * 100) / 100, due: now + intervalMin * 60000, lastQuality: quality };
+}
+function srsRate(qid, quality, pkgId = activePackage?.id) {
+  const map = srsLoad();
+  const k = srsKey(qid, pkgId);
+  map[k] = srsComputeNext(map[k], Number(quality) || 3);
+  srsSave(map);
+  return map[k];
+}
+function srsIsDue(qid, now = Date.now(), pkgId = activePackage?.id) {
+  const rec = srsGet(qid, pkgId);
+  return !!(rec && rec.due <= now);
+}
+function srsDueCount(questions, now = Date.now()) {
+  const map = srsLoad();
+  const pid = activePackage?.id || "global";
+  return (questions || []).filter((q) => {
+    const rec = map[`${pid}::${q.id}`];
+    return !!(rec && rec.due <= now);
+  }).length;
+}
+function srsNextLabel(intervalMin) {
+  if (intervalMin < 60) return `${intervalMin} mnt`;
+  if (intervalMin < 1440) return `${Math.round(intervalMin / 60)} jam`;
+  return `${Math.round(intervalMin / 1440)} hr`;
+}
+
+// ── Drill Soal Salah Lintas Paket ─────────────────────────────────────────
+async function loadPkgQuestionsAny(pkg) {
+  if (!pkg) return [];
+  if (pkg.custom) {
+    const rec = await loadCustomFull(pkg.recId);
+    return rec ? prepareCustomQs(rec) : [];
+  }
+  if (pkg.remote) {
+    try { return await loadRemoteQuestions(pkg); }
+    catch {
+      const hit = await idb("readonly", (s) => s.get("bank:pkg:" + pkg.id)).catch(() => null);
+      return hit && hit.data && Array.isArray(hit.data.questions) ? bankAbsolutizeImages(hit.data.questions) : [];
+    }
+  }
+  return [];
+}
+
+async function collectWrongDrillQuestions() {
+  const allPkgs = [
+    ...packageManifest.map((p) => ({ ...p, remote: true })),
+    ...customQuizzes.map((r) => customPkg(r)),
+  ];
+  const byId = new Map(allPkgs.map((p) => [p.id, p]));
+  const wrongQs = [];
+  const seenKey = new Set();
+
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(`${LS_KEY_PREFIX}__`)) continue;
+    const pkgId = k.slice(LS_KEY_PREFIX.length + 2);
+    if (!pkgId || pkgId === "__wrong_drill__" || pkgId === "__mixed_cbt__") continue;
+    let parsed;
+    try { parsed = JSON.parse(localStorage.getItem(k) || "null"); } catch { continue; }
+    const answers = parsed && parsed.answersMap;
+    if (!answers || typeof answers !== "object") continue;
+
+    let pkg = byId.get(pkgId);
+    let qs = [];
+    if (pkg) {
+      qs = await loadPkgQuestionsAny(pkg);
+    } else {
+      const hit = await idb("readonly", (s) => s.get("bank:pkg:" + pkgId)).catch(() => null);
+      if (hit && hit.data && Array.isArray(hit.data.questions)) {
+        qs = bankAbsolutizeImages(hit.data.questions);
+        pkg = { title: pkgId };
+      }
+    }
+    for (const q of qs) {
+      if (q.isBroken || q.isIsian) continue;
+      const ans = answers[q.id];
+      if (ans && ans !== q.answer) {
+        const uniq = `${pkgId}::${q.id}`;
+        if (seenKey.has(uniq)) continue;
+        seenKey.add(uniq);
+        wrongQs.push({ ...q, id: `${pkgId}__${q.id}`, category: (pkg && pkg.title) || pkgId });
+      }
+    }
+  }
+  return wrongQs;
+}
+
+async function startWrongDrill() {
+  const qs = await collectWrongDrillQuestions();
+  if (!qs.length) {
+    alert("Belum ada soal salah yang tercatat di paket mana pun.");
+    return;
+  }
+  activePackage = { id: "__wrong_drill__", title: "Drill Soal Salah", category: "Review Lintas Paket", virtual: true };
+  allQuestions = qs;
+  try { localStorage.removeItem(currentLsKey()); } catch { /* noop */ }
+  resetQuizStateForNewPackage();
+  initBiasa();
+  pickerOpen = false;
+  render();
+}
+
+// ── CBT Gabungan (Mix beberapa paket) ─────────────────────────────────────
+async function startMixedCbt(pkgs, count = 50, timeLimitSec = 5400) {
+  if (!pkgs || pkgs.length < 2) throw new Error("Pilih minimal 2 paket.");
+  const pool = [];
+  for (const pkg of pkgs) {
+    const qs = await loadPkgQuestionsAny(pkg);
+    for (const q of qs) {
+      if (!q.isBroken && !q.isIsian && q.options && Object.keys(q.options).length >= 2) {
+        pool.push({ ...q, id: `${pkg.id}__${q.id}`, category: pkg.title || pkg.category || "" });
+      }
+    }
+  }
+  if (!pool.length) throw new Error("Tidak ada soal pilihan ganda di paket yang dipilih.");
+  const picked = shuffleArray(pool).slice(0, Math.max(1, Math.min(pool.length, Number(count) || pool.length)));
+  activePackage = { id: "__mixed_cbt__", title: `CBT Gabungan (${pkgs.length} Paket)`, category: "Simulasi", virtual: true };
+  allQuestions = picked;
+  resetQuizStateForNewPackage();
+  initBiasa();
+  quizMode = "tentamen";
+  tentamenDifficulty = "cbt";
+  cbtTimeLimitSec = Math.max(60, Number(timeLimitSec) || 5400);
+  pickerOpen = false;
+  startTentamen();
+}
+
+// ── Statistik Lintas Paket ────────────────────────────────────────────────
+function computeGlobalStats() {
+  const allPkgs = [
+    ...packageManifest.map((p) => ({ ...p, remote: true })),
+    ...customQuizzes.map((r) => customPkg(r)),
+  ];
+  const byId = new Map(allPkgs.map((p) => [p.id, p]));
+  let totalAnswered = 0, totalCorrect = 0;
+  const byCategory = new Map();
+  const examHistory = [];
+
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k) continue;
+    if (k.startsWith(`${LS_KEY_PREFIX}__`)) {
+      const pid = k.slice(LS_KEY_PREFIX.length + 2);
+      if (pid === "__wrong_drill__" || pid === "__mixed_cbt__") continue;
+      const pkg = byId.get(pid);
+      const cat = (pkg && pkg.category) || "Lainnya";
+      const pr = pkg ? getPkgProgressInfo(pkg) : null;
+      if (pr && pr.answered > 0) {
+        totalAnswered += pr.answered;
+        totalCorrect += pr.correct;
+        const cur = byCategory.get(cat) || { cat, answered: 0, correct: 0 };
+        cur.answered += pr.answered;
+        cur.correct += pr.correct;
+        byCategory.set(cat, cur);
+      }
+    } else if (k.startsWith("soalin_exam_history__")) {
+      const pid = k.slice("soalin_exam_history__".length);
+      const pkg = byId.get(pid);
+      try {
+        const arr = JSON.parse(localStorage.getItem(k) || "[]");
+        for (const h of (Array.isArray(arr) ? arr : [])) {
+          examHistory.push({ ...h, pkgTitle: (pkg && pkg.title) || pid });
+        }
+      } catch { /* noop */ }
+    }
+  }
+  examHistory.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+  const categories = [...byCategory.values()]
+    .map((c) => ({ ...c, pct: c.answered ? Math.round((c.correct / c.answered) * 100) : 0 }))
+    .sort((a, b) => a.pct - b.pct);
+  const overallPct = totalAnswered ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+  return { totalAnswered, totalCorrect, overallPct, categories, examHistory: examHistory.slice(0, 15) };
 }

@@ -89,6 +89,12 @@ function renderSettingsCard() {
       ${renderAnswertoneCard()}
       <div class="settingsRow">
         <div class="settingsRowText">
+          <span class="settingsRowTitle">Acak Urutan Opsi (A–E)</span>
+        </div>
+        <button type="button" class="atBulkBtn${typeof optShuffleOn !== "undefined" && optShuffleOn ? " active" : ""}" id="settingsOptShuffleBtn">${typeof optShuffleOn !== "undefined" && optShuffleOn ? "Aktif" : "Nonaktif"}</button>
+      </div>
+      <div class="settingsRow">
+        <div class="settingsRowText">
           <span class="settingsRowTitle">Admin mode</span>
         </div>
         <button type="button" class="atBulkBtn${adminOn ? " active" : ""}" id="adminModeToggleBtn">${adminOn ? "Nonaktifkan" : "Aktifkan"}</button>
@@ -244,6 +250,27 @@ function renderPickerScreen() {
           </span>
           <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
         </button>
+        <button class="quickActionCard" id="wrongDrillBtn">
+          <span class="quickActionMeta">
+            <span class="quickActionTitle">${svgIcon("reset")} Drill Soal Salah</span>
+            <span class="quickActionSub">Ulang soal salah lintas paket</span>
+          </span>
+          <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+        </button>
+        <button class="quickActionCard" id="mixedCbtBtn">
+          <span class="quickActionMeta">
+            <span class="quickActionTitle">${svgIcon("shuffle")} CBT Gabungan</span>
+            <span class="quickActionSub">Mix beberapa paket</span>
+          </span>
+          <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+        </button>
+        <button class="quickActionCard" id="statsModalBtn">
+          <span class="quickActionMeta">
+            <span class="quickActionTitle">${svgIcon("award")} Statistik</span>
+            <span class="quickActionSub">Akurasi &amp; riwayat skor</span>
+          </span>
+          <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+        </button>
       </div>
       <div class="streakBanner">
         <div class="streakTop">
@@ -318,6 +345,64 @@ function renderPickerScreen() {
         </div>
       </div>`;
   }
+  if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) {
+    const allPkgs = [
+      ...packageManifest.map((p) => ({ ...p, remote: true })),
+      ...customQuizzes.map((r) => customPkg(r)),
+    ];
+    const pkgRows = allPkgs.map((p) => {
+      const checked = mixedCbtSelected.has(p.id) ? " checked" : "";
+      return `<label class="mixPkgItem"><input type="checkbox" class="mixPkgChk" value="${escapeAttr(p.id)}"${checked}><span>${escapeHtml(p.title)}</span><span class="pkgMeta">${escapeHtml(p.category || "")}</span></label>`;
+    }).join("");
+    html += `
+      <div class="adminGateBackdrop" id="mixedCbtBackdrop">
+        <div class="adminGateModal mixModal" role="dialog" aria-modal="true" aria-labelledby="mixedCbtTitle">
+          <div class="adminGateHead">
+            <h2 id="mixedCbtTitle">CBT Gabungan</h2>
+            <button type="button" class="adminGateClose" id="mixedCbtCloseBtn" aria-label="Tutup">${svgIcon("close")}</button>
+          </div>
+          <p class="adminGateDesc">Pilih minimal 2 paket soal untuk digabung ke satu sesi CBT.</p>
+          <div class="mixPkgList">${pkgRows || "<p class='mpSub'>Belum ada paket.</p>"}</div>
+          <div class="mixCfgRow">
+            <label>Jumlah soal <select id="mixedCbtCountSel">${[20, 50, 100, 150].map(n => `<option value="${n}"${mixedCbtCount === n ? " selected" : ""}>${n} soal</option>`).join("")}</select></label>
+            <label>Durasi <select id="mixedCbtMinSel">${[30, 60, 90, 120, 180].map(m => `<option value="${m}"${mixedCbtMinutes === m ? " selected" : ""}>${m} menit</option>`).join("")}</select></label>
+          </div>
+          <p class="adminGateErr" id="mixedCbtErr"></p>
+          <div class="adminGateActions">
+            <button type="button" class="atBulkBtn" id="mixedCbtCancelBtn">Batal</button>
+            <button type="button" class="atBulkBtn adminGateSubmitBtn" id="mixedCbtStartBtn" ${mixedCbtSelected.size < 2 ? "disabled" : ""}>Mulai CBT (${mixedCbtSelected.size})</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  if (typeof statsModalOpen !== "undefined" && statsModalOpen && typeof computeGlobalStats === "function") {
+    const st = computeGlobalStats();
+    const catRows = st.categories.map((c) => `
+      <div class="statsCatRow">
+        <div class="statsCatHead"><span>${escapeHtml(c.cat)}</span><span class="mono">${c.correct}/${c.answered} (${c.pct}%)</span></div>
+        <div class="streakTrack"><div class="streakFill" style="width:${c.pct}%;"></div></div>
+      </div>`).join("");
+    const histRows = st.examHistory.map((h) => `
+      <div class="statsHistRow">
+        <span>${escapeHtml(h.pkgTitle)} · ${escapeHtml(h.mode || "")}</span>
+        <span class="mono">${h.correct}/${h.total} (${h.pct}%)</span>
+      </div>`).join("");
+    html += `
+      <div class="adminGateBackdrop" id="statsModalBackdrop">
+        <div class="adminGateModal mixModal" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+          <div class="adminGateHead">
+            <h2 id="statsModalTitle">Statistik Belajar</h2>
+            <button type="button" class="adminGateClose" id="statsModalCloseBtn" aria-label="Tutup">${svgIcon("close")}</button>
+          </div>
+          <div class="statsSummary">Total dijawab: <strong class="mono">${st.totalAnswered}</strong> · Akurasi keseluruhan: <strong class="mono">${st.overallPct}%</strong></div>
+          <div class="sectionLabel">Akurasi per kategori</div>
+          <div class="statsList">${catRows || "<p class='mpSub'>Belum ada data latihan.</p>"}</div>
+          <div class="sectionLabel">Riwayat ujian terakhir</div>
+          <div class="statsList">${histRows || "<p class='mpSub'>Belum ada riwayat ujian.</p>"}</div>
+        </div>
+      </div>`;
+  }
+
   return html;
 }
 
@@ -476,6 +561,68 @@ function attachPickerHandlers() {
       }, 50);
     }
   });
+
+
+  const settingsOptShuffleBtn = document.getElementById("settingsOptShuffleBtn");
+  if (settingsOptShuffleBtn && typeof setOptShuffle === "function") settingsOptShuffleBtn.addEventListener("click", () => {
+    setOptShuffle(!optShuffleOn);
+    render();
+  });
+
+  const wrongDrillBtn = document.getElementById("wrongDrillBtn");
+  if (wrongDrillBtn && typeof startWrongDrill === "function") wrongDrillBtn.addEventListener("click", () => startWrongDrill());
+
+  const mixedCbtBtn = document.getElementById("mixedCbtBtn");
+  if (mixedCbtBtn) mixedCbtBtn.addEventListener("click", () => { mixedCbtOpen = true; render(); });
+  const closeMixedCbt = () => { mixedCbtOpen = false; render(); };
+  const mixedCbtBackdrop = document.getElementById("mixedCbtBackdrop");
+  if (mixedCbtBackdrop) mixedCbtBackdrop.addEventListener("click", (e) => { if (e.target === mixedCbtBackdrop) closeMixedCbt(); });
+  const mixedCbtCloseBtn = document.getElementById("mixedCbtCloseBtn");
+  if (mixedCbtCloseBtn) mixedCbtCloseBtn.addEventListener("click", closeMixedCbt);
+  const mixedCbtCancelBtn = document.getElementById("mixedCbtCancelBtn");
+  if (mixedCbtCancelBtn) mixedCbtCancelBtn.addEventListener("click", closeMixedCbt);
+  app.querySelectorAll(".mixPkgChk").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      if (chk.checked) mixedCbtSelected.add(chk.value);
+      else mixedCbtSelected.delete(chk.value);
+      const startBtn = document.getElementById("mixedCbtStartBtn");
+      if (startBtn) {
+        startBtn.disabled = mixedCbtSelected.size < 2;
+        startBtn.textContent = `Mulai CBT (${mixedCbtSelected.size})`;
+      }
+    });
+  });
+  const mixedCbtCountSel = document.getElementById("mixedCbtCountSel");
+  if (mixedCbtCountSel) mixedCbtCountSel.addEventListener("change", () => { mixedCbtCount = Number(mixedCbtCountSel.value) || 50; });
+  const mixedCbtMinSel = document.getElementById("mixedCbtMinSel");
+  if (mixedCbtMinSel) mixedCbtMinSel.addEventListener("change", () => { mixedCbtMinutes = Number(mixedCbtMinSel.value) || 90; });
+  const mixedCbtStartBtn = document.getElementById("mixedCbtStartBtn");
+  if (mixedCbtStartBtn && typeof startMixedCbt === "function") mixedCbtStartBtn.addEventListener("click", async () => {
+    const err = document.getElementById("mixedCbtErr");
+    const allPkgs = [
+      ...packageManifest.map((p) => ({ ...p, remote: true })),
+      ...customQuizzes.map((r) => customPkg(r)),
+    ];
+    const picked = allPkgs.filter((p) => mixedCbtSelected.has(p.id));
+    mixedCbtStartBtn.disabled = true;
+    mixedCbtStartBtn.textContent = "Memuat…";
+    try {
+      await startMixedCbt(picked, mixedCbtCount, mixedCbtMinutes * 60);
+      mixedCbtOpen = false;
+    } catch (e) {
+      if (err) err.textContent = e.message;
+      mixedCbtStartBtn.disabled = false;
+      mixedCbtStartBtn.textContent = `Mulai CBT (${mixedCbtSelected.size})`;
+    }
+  });
+
+  const statsModalBtn = document.getElementById("statsModalBtn");
+  if (statsModalBtn) statsModalBtn.addEventListener("click", () => { statsModalOpen = true; render(); });
+  const closeStats = () => { statsModalOpen = false; render(); };
+  const statsBackdrop = document.getElementById("statsModalBackdrop");
+  if (statsBackdrop) statsBackdrop.addEventListener("click", (e) => { if (e.target === statsBackdrop) closeStats(); });
+  const statsCloseBtn = document.getElementById("statsModalCloseBtn");
+  if (statsCloseBtn) statsCloseBtn.addEventListener("click", closeStats);
 
   const adminBackdrop = document.getElementById("adminGateBackdrop");
   const closeAdminGate = () => { adminGateOpen = false; render(); };

@@ -177,20 +177,21 @@ function mcqPrompt(chunk, mode, q) {
     : `${MCQ_STYLE} Buat opsi ${m.letters.join(", ")}: satu kunci dan pengecoh yang masuk akal, setopik, serta setara panjang dan gayanya. Kunci tidak boleh ditandai dengan cara apa pun.`;
   return `Buat ${q} soal pilihan ganda dari materi berikut, tidak lebih. ${rule}
 Setiap opsi punya "penjelasanOpsi" singkat, dan soal punya "penjelasan" singkat.
-Format JSON: {"soal":[{"stem":"","opsi":{"A":""},"penjelasanOpsi":{"A":""},"kunci":"A","penjelasan":""}]}
+Jika materi berisi penanda gambar [[IMG:k]] yang relevan dengan soal, sertakan indeks angkanya di "gambarSoal": [k], selain itu [].
+Format JSON: {"soal":[{"stem":"","gambarSoal":[],"opsi":{"A":""},"penjelasanOpsi":{"A":""},"kunci":"A","penjelasan":""}]}
 
 MATERI:
 ${chunk}`;
 }
 
-const flashPrompt = (chunk, q) => `Buat ${q} flashcard dari materi berikut, tidak lebih. "depan" berisi istilah, konsep, atau pertanyaan singkat. "belakang" berisi definisi atau jawaban inti yang ringkas dengan terminologi baku.
-Format JSON: {"kartu":[{"depan":"","belakang":""}]}
+const flashPrompt = (chunk, q) => `Buat ${q} flashcard dari materi berikut, tidak lebih. "depan" berisi istilah, konsep, atau pertanyaan singkat. "belakang" berisi definisi atau jawaban inti yang ringkas dengan terminologi baku. Jika kartu merujuk gambar [[IMG:k]], sertakan di "gambarSoal": [k].
+Format JSON: {"kartu":[{"depan":"","belakang":"","gambarSoal":[]}]}
 
 MATERI:
 ${chunk}`;
 
-const isianPrompt = (chunk, q) => `Buat ${q} soal isian singkat dari materi berikut, tidak lebih. Setiap soal menanyakan konsep inti. "jawaban" berisi kunci jawaban yang inti dan ringkas (satu istilah atau satu kalimat pendek) dengan terminologi baku.
-Format JSON: {"isian":[{"soal":"","jawaban":""}]}
+const isianPrompt = (chunk, q) => `Buat ${q} soal isian singkat dari materi berikut, tidak lebih. Setiap soal menanyakan konsep inti. "jawaban" berisi kunci jawaban yang inti dan ringkas (satu istilah atau satu kalimat pendek) dengan terminologi baku. Jika soal merujuk gambar [[IMG:k]], sertakan di "gambarSoal": [k].
+Format JSON: {"isian":[{"soal":"","jawaban":"","gambarSoal":[]}]}
 
 MATERI:
 ${chunk}`;
@@ -442,30 +443,37 @@ async function jobMateri(u, kind, progress) {
   const dump = await dumpSource(await u.blob.arrayBuffer());
   const mk = kind === "flash" ? flashPrompt : kind === "isian" ? isianPrompt : (c, q) => mcqPrompt(c, kind, q);
   const { parts, sampled } = await materiRun(dump, mk, progress);
-  const questions = [];
+  const questions = [], blobs = [], imgMap = new Map();
+  const imgRef = (k) => {
+    const i = Number(k);
+    if (!dump.images[i]) return null;
+    if (!imgMap.has(i)) { imgMap.set(i, blobs.length); blobs.push(dump.images[i]); }
+    return imgMap.get(i);
+  };
+  const imgsOf = (arr) => (Array.isArray(arr) ? arr : []).map(imgRef).filter((x) => x !== null);
   const nextId = (p) => `${p}${questions.length + 1}`;
   for (const p of parts) {
     if (kind === "flash") {
       for (const k of p.kartu || []) {
         const d = String(k.depan || "").trim(), b = String(k.belakang || "").trim();
-        if (d && b) questions.push({ id: nextId("QI"), category: "Flashcards", question: d, questionImages: [], options: {}, answer: b, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: false });
+        if (d && b) questions.push({ id: nextId("QI"), category: "Flashcards", question: d, questionImages: imgsOf(k.gambarSoal), options: {}, answer: b, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: false });
       }
     } else if (kind === "isian") {
       for (const s of p.isian || []) {
         const q = String(s.soal || "").trim(), a = String(s.jawaban || "").trim();
-        if (q && a) questions.push({ id: nextId("QI"), category: "Soal Isian", question: q, questionImages: [], options: {}, answer: a, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: true });
+        if (q && a) questions.push({ id: nextId("QI"), category: "Soal Isian", question: q, questionImages: imgsOf(s.gambarSoal), options: {}, answer: a, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: true });
       }
     } else {
       for (const s of p.soal || []) {
         const m = normMcq(s, MCQ_MODES[kind].letters);
-        if (m) questions.push(mcqQuestion(nextId("Q"), String(s.stem || "").trim(), m, [], s.penjelasan));
+        if (m) questions.push(mcqQuestion(nextId("Q"), String(s.stem || "").trim(), m, imgsOf(s.gambarSoal), s.penjelasan));
       }
     }
   }
   questions.splice(GEN_CAP);
   if (!questions.length) throw new Error("AI tidak menghasilkan soal dari materi ini.");
   const title = `${baseName(u.name)} — ${kind === "flash" ? "Flashcards" : kind === "isian" ? "Soal isian" : MCQ_MODES[kind].title}`;
-  const rec = await saveBuiltQuiz(title, questions, []);
+  const rec = await saveBuiltQuiz(title, questions, blobs);
   const msg = `${questions.length} soal dibuat.` + (sampled ? " Soal diambil merata dari seluruh materi." : "");
   return { rec, msg };
 }
@@ -716,3 +724,35 @@ document.addEventListener("click", (e) => {
     case "gen": if (u) runAi(GEN_LABEL[b.dataset.kind], (p) => jobMateri(u, b.dataset.kind, p)); break;
   }
 });
+
+// ── Tanya AI: penjelasan mendalam per kartu soal ──────────────────────────
+const AI_EXPLAIN_KEY = "soalin_ai_explain_v1";
+let aiExplainCache = {};
+try { aiExplainCache = JSON.parse(localStorage.getItem(AI_EXPLAIN_KEY)) || {}; } catch { aiExplainCache = {}; }
+const aiExplainBusy = new Set();
+
+const aiExplainKey = (qid) => `${activePackage?.id || ""}::${qid}`;
+const aiExplainOf = (qid) => aiExplainCache[aiExplainKey(qid)] || "";
+
+async function askAiExplain(qid) {
+  const q = allQuestions.find((x) => x.id === qid);
+  if (!q || aiExplainBusy.has(qid)) return;
+  aiExplainBusy.add(qid);
+  render();
+  try {
+    const opts = Object.entries(q.options || {}).map(([k, v]) => `${k}. ${v}`).join("\n");
+    const chosen = (typeof biasaAnswersMap === "object" && biasaAnswersMap[qid]) || "";
+    const prompt = `Soal kedokteran:\n${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci jawaban: ${q.answer}${chosen ? `\nJawaban pengguna: ${chosen}` : ""}${q.explanation ? `\nCatatan awal: ${q.explanation}` : ""}\n\nJelaskan dengan bahasa Indonesia yang ringkas, jelas, dan klinis: (1) mengapa kunci jawaban benar, (2) mengapa opsi lain (terutama jawaban pengguna jika salah) tidak tepat, dan (3) tips ingat / jembatan keledai singkat jika ada. Maksimal 150 kata.`;
+    const text = await aiCall("Kamu tutor kedokteran yang ringkas dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
+    const key = aiExplainKey(qid);
+    aiExplainCache[key] = String(text || "").trim();
+    const keys = Object.keys(aiExplainCache);
+    if (keys.length > 60) delete aiExplainCache[keys[0]];
+    try { localStorage.setItem(AI_EXPLAIN_KEY, JSON.stringify(aiExplainCache)); } catch { /* noop */ }
+  } catch (e) {
+    alert(`Gagal meminta penjelasan AI: ${e.message}`);
+  } finally {
+    aiExplainBusy.delete(qid);
+    render();
+  }
+}

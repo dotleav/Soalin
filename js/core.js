@@ -12,6 +12,7 @@ const MUTE_KEY = "soalin_muted";
 const THEME_KEY = "soalin_theme"; // "dark" | "light" | "p5"
 const VOLUME_KEY = "soalin_volume"; // "0".."1"
 const ADMIN_MODE_KEY = "soalin_admin_mode";
+const OPT_SHUFFLE_KEY = "soalin_opt_shuffle";
 
 const DIFFICULTY_CONFIG = {
   cheetah:  { label: "Cheetah",      sticker: "./images/modes/cheetah.webp",   timerSeconds: 30,  tentamen: true,  desc: "am fast boi",                                  color: "#f59e0b" },
@@ -74,3 +75,36 @@ try {
 
 // Audio yang lagi/baru saja diputar — dipakai buat berhentiin paksa pas mute ditekan.
 let currentAudio = null;
+
+let optShuffleOn = false;
+try { optShuffleOn = localStorage.getItem(OPT_SHUFFLE_KEY) === "1"; } catch { /* noop */ }
+let optShuffleSeed = 1;
+try { optShuffleSeed = Math.floor(Math.random() * 1e9) || 1; } catch { /* noop */ }
+
+function setOptShuffle(on) {
+  optShuffleOn = !!on;
+  if (optShuffleOn) optShuffleSeed = Math.floor(Math.random() * 1e9) || 1;
+  try { localStorage.setItem(OPT_SHUFFLE_KEY, optShuffleOn ? "1" : "0"); } catch { /* noop */ }
+}
+
+function getDisplayOptionEntries(q) {
+  const entries = Object.entries((q && q.options) || {});
+  if (!optShuffleOn || entries.length < 2) {
+    return entries.map(([letter, text]) => ({ origLetter: letter, displayLetter: letter, text }));
+  }
+  const letters = ["A", "B", "C", "D", "E"];
+  let h = optShuffleSeed;
+  const idStr = String((q && q.id) || "");
+  for (let i = 0; i < idStr.length; i++) h = (Math.imul(h, 31) + idStr.charCodeAt(i)) | 0;
+  const arr = [...entries];
+  for (let i = arr.length - 1; i > 0; i--) {
+    h = (Math.imul(h, 1664525) + 1013904223) | 0;
+    const j = Math.abs(h) % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr.map(([letter, text], idx) => ({
+    origLetter: letter,
+    displayLetter: letters[idx] || letter,
+    text,
+  }));
+}

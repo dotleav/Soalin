@@ -121,6 +121,7 @@ function renderIsianCard(q, qNum, answeredValue) {
       <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
       ${(q.questionImages || []).map(src => cardImageHtml(src, "qImg", "gambar soal")).join("")}
       ${bodyHtml}
+      ${isAnswered ? srsBarHtml(q.id) : ""}
       ${qNoteBoxHtml(q.id)}
     </div>
   `;
@@ -139,13 +140,47 @@ function cardImageHtml(src, cls, alt) {
 }
 
 // ── Render: kartu soal (dipakai di semua mode) ────────────────────────────
+function srsBarHtml(qid) {
+  if (typeof srsRate !== "function" || (typeof quizMode !== "undefined" && quizMode !== "biasa") || (typeof mpScreen !== "undefined" && mpScreen)) return "";
+  const cur = typeof srsGet === "function" ? srsGet(qid) : null;
+  const q = cur && cur.lastQuality;
+  const nextInfo = cur ? ` · ulang ${srsNextLabel(cur.intervalMin)}` : "";
+  return `
+    <div class="srsBar">
+      <span class="srsLbl">Ingat?${nextInfo}</span>
+      <button type="button" class="srsBtn srsAgain${q === 1 ? " active" : ""}" data-srs-qid="${escapeAttr(qid)}" data-srs-q="1">Lagi</button>
+      <button type="button" class="srsBtn srsHard${q === 3 ? " active" : ""}" data-srs-qid="${escapeAttr(qid)}" data-srs-q="3">Sulit</button>
+      <button type="button" class="srsBtn srsEasy${q === 5 ? " active" : ""}" data-srs-qid="${escapeAttr(qid)}" data-srs-q="5">Mudah</button>
+    </div>
+  `;
+}
+
+function aiExplainBoxHtml(qid) {
+  if (typeof askAiExplain !== "function" || (typeof mpScreen !== "undefined" && mpScreen)) return "";
+  const busy = typeof aiExplainBusy !== "undefined" && aiExplainBusy.has(qid);
+  const cached = typeof aiExplainOf === "function" ? aiExplainOf(qid) : "";
+  return `
+    <div class="aiExplainWrap">
+      ${cached ? `
+        <div class="aiExplainBox">
+          <div class="tag">${svgIcon("sparkle")} Penjelasan AI</div>
+          <p>${escapeHtml(cached)}</p>
+        </div>` : `
+        <button type="button" class="aiExplainBtn" data-ai-explain="${escapeAttr(qid)}"${busy ? " disabled" : ""}>
+          ${svgIcon("sparkle")} ${busy ? "Menjelaskan…" : "Tanya AI"}
+        </button>`}
+    </div>
+  `;
+}
+
 function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
   const isAnswered = chosen !== undefined && chosen !== null;
   const showState = revealAnswer && isAnswered;
   const oExp = q.optionExplanations || {};
   const canStrike = ((typeof quizMode !== "undefined" && quizMode === "biasa" && !showState) || (typeof cbtActive === "function" && cbtActive() && !opts.lock));
 
-  const optionsHtml = Object.entries(q.options).map(([letter, text]) => {
+  const optEntries = typeof getDisplayOptionEntries === "function" ? getDisplayOptionEntries(q) : Object.entries(q.options).map(([l, t]) => ({ origLetter: l, displayLetter: l, text: t }));
+  const optionsHtml = optEntries.map(({ origLetter: letter, displayLetter, text }) => {
     let cls = "option";
     let letterCls = "letter";
     let icon = "";
@@ -179,7 +214,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
 
     return `
       <button class="${cls}${locked}" data-qid="${escapeAttr(q.id)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
-        <span class="${letterCls}" data-letter="${letter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : letter}</span>
+        <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : displayLetter}</span>
         <span class="optBody">
           ${imgSrc ? optionImageHtml(imgSrc) : ""}
           ${text ? `<span class="optText">${escapeHtml(text)}</span>` : ""}
@@ -215,6 +250,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     <div class="options${hasImgOpts ? " hasImgOpts" : ""}">${optionsHtml}</div>
     ${skipNoteHtml}
     ${explanationHtml}
+    ${showState ? aiExplainBoxHtml(q.id) + srsBarHtml(q.id) : ""}
     ${qNoteBoxHtml(q.id)}
   `;
 

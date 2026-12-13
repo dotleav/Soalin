@@ -54,7 +54,7 @@ function renderHeaderZone() {
           <button class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>
           <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Latihan</button>
           <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
-          ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button>` : ""}
+          ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button><button class="shuffleBtn iconBtn${typeof optShuffleOn !== "undefined" && optShuffleOn ? " active" : ""}" id="optShuffleBtn" aria-pressed="${typeof optShuffleOn !== "undefined" && optShuffleOn}" aria-label="Acak opsi" title="Acak urutan opsi A–E"><span class="lbl">Opsi ${typeof optShuffleOn !== "undefined" && optShuffleOn ? "Acak" : "Urut"}</span></button>` : ""}
           ${showReset ? `<button class="resetBtn iconBtn" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
           <button type="button" class="kbdHelpBtn" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
         </div>
@@ -79,12 +79,13 @@ function getBiasaFilterCounts(allQ) {
   const wrongCount = allQ.filter(q => !q.isBroken && !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer).length;
   const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
   const bookmarkCount = allQ.filter(q => !q.isBroken && bmSet.has(q.id)).length;
-  return { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount, bmSet };
+  const dueCount = typeof srsDueCount === "function" ? srsDueCount(allQ) : 0;
+  return { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount, dueCount, bmSet };
 }
 
 function renderBiasaFilterBarHtml(allQ) {
-  const { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount } = getBiasaFilterCounts(allQ);
-  const showStatusBar = (mcqCount + isianCount) > 0 && (unansweredCount > 0 || wrongCount > 0 || bookmarkCount > 0);
+  const { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount, dueCount } = getBiasaFilterCounts(allQ);
+  const showStatusBar = (mcqCount + isianCount) > 0 && (unansweredCount > 0 || wrongCount > 0 || bookmarkCount > 0 || dueCount > 0);
   if (typeCount <= 1 && !showStatusBar) return "";
   let html = `<div class="typeFilterBar" role="tablist" aria-label="Filter soal">`;
   if (typeCount > 1) {
@@ -101,6 +102,7 @@ function renderBiasaFilterBarHtml(allQ) {
       ${unansweredCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "unanswered" ? " active" : ""}" data-status-filter="unanswered">Belum Dijawab (${unansweredCount})</button>` : ""}
       ${wrongCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "wrong" ? " active" : ""}" data-status-filter="wrong">Salah (${wrongCount})</button>` : ""}
       ${bookmarkCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "bookmarked" ? " active" : ""}" data-status-filter="bookmarked">${svgIcon("bookmark")} Ditandai (${bookmarkCount})</button>` : ""}
+      ${dueCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "due" ? " active" : ""}" data-status-filter="due">Jatuh tempo (${dueCount})</button>` : ""}
     `;
   }
   html += `</div>`;
@@ -110,13 +112,14 @@ function renderBiasaFilterBarHtml(allQ) {
 // ── Render: Mode Latihan ──────────────────────────────────────────────────
 function renderBiasaMode() {
   const allQ = computeBiasaAll();
-  const { mcqCount, isianCount, brokenCount, unansweredCount, wrongCount, bookmarkCount, bmSet } = getBiasaFilterCounts(allQ);
+  const { mcqCount, isianCount, brokenCount, unansweredCount, wrongCount, bookmarkCount, dueCount, bmSet } = getBiasaFilterCounts(allQ);
   if (biasaTypeFilter === "mcq" && mcqCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "isian" && isianCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "broken" && brokenCount === 0) biasaTypeFilter = "all";
   if (biasaStatusFilter === "unanswered" && unansweredCount === 0) biasaStatusFilter = "all";
   if (biasaStatusFilter === "wrong" && wrongCount === 0) biasaStatusFilter = "all";
   if (biasaStatusFilter === "bookmarked" && bookmarkCount === 0) biasaStatusFilter = "all";
+  if (biasaStatusFilter === "due" && dueCount === 0) biasaStatusFilter = "all";
   const qQuery = (biasaSearchQuery || "").trim().toLowerCase();
   const filteredQ = allQ.filter((q, idx) => {
     if (biasaTypeFilter === "mcq" && (q.isBroken || q.isIsian)) return false;
@@ -128,6 +131,8 @@ function renderBiasaMode() {
       if (q.isBroken || q.isIsian || biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null || biasaAnswersMap[q.id] === q.answer) return false;
     } else if (biasaStatusFilter === "bookmarked") {
       if (q.isBroken || !bmSet.has(q.id)) return false;
+    } else if (biasaStatusFilter === "due") {
+      if (q.isBroken || (typeof srsIsDue === "function" && !srsIsDue(q.id))) return false;
     }
     if (qQuery) {
       const numStr = String(idx + 1);

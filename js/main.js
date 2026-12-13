@@ -131,6 +131,12 @@ function attachHandlers() {
     else { tentamenShuffleOn = !tentamenShuffleOn; render(); }
   });
 
+  const optShuffleBtn = document.getElementById("optShuffleBtn");
+  if (optShuffleBtn && typeof setOptShuffle === "function") optShuffleBtn.addEventListener("click", () => {
+    setOptShuffle(!optShuffleOn);
+    render();
+  });
+
   const loadMoreBtn = document.getElementById("loadMoreBtn");
   if (loadMoreBtn) loadMoreBtn.addEventListener("click", handleBiasaLoadMore);
 
@@ -420,3 +426,16 @@ window.addEventListener("scroll", () => {
   if (btn) btn.classList.toggle("visible", window.scrollY > 420);
 }, { passive: true });
 boot();
+
+document.addEventListener("click", (e) => {
+  const aiBtn = e.target.closest?.("[data-ai-explain]");
+  if (aiBtn && typeof askAiExplain === "function") {
+    askAiExplain(aiBtn.dataset.aiExplain);
+    return;
+  }
+  const srsBtn = e.target.closest?.("[data-srs-qid]");
+  if (srsBtn && typeof srsRate === "function") {
+    srsRate(srsBtn.dataset.srsQid, Number(srsBtn.dataset.srsQ));
+    render();
+  }
+});

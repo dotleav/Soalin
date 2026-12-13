@@ -684,3 +684,30 @@
 
   /* ── Gamepad: ring fokus ── */
   #app .padFocus { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* ── SRS, Tanya AI, CBT Gabungan, Statistik, Multiplayer Missed ── */
+.srsBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.srsLbl { font-size: 0.82rem; color: var(--muted); margin-right: 4px; }
+.srsBtn { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.srsBtn:hover { border-color: var(--accent); }
+.srsBtn.active.srsAgain { background: rgba(239,68,68,0.18); border-color: #ef4444; color: #ef4444; }
+.srsBtn.active.srsHard { background: rgba(245,158,11,0.18); border-color: #f59e0b; color: #f59e0b; }
+.srsBtn.active.srsEasy { background: rgba(34,197,94,0.18); border-color: #22c55e; color: #22c55e; }
+.aiExplainWrap { margin-top: 10px; }
+.aiExplainBtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+.aiExplainBtn:hover:not(:disabled) { border-color: var(--accent); }
+.aiExplainBox { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); font-size: 0.92rem; line-height: 1.55; white-space: pre-wrap; }
+.mixModal { max-width: 520px; width: 92vw; max-height: 85vh; display: flex; flex-direction: column; }
+.mixPkgList { overflow-y: auto; max-height: 40vh; display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
+.mixPkgItem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+.mixPkgItem .pkgMeta { margin-left: auto; font-size: 0.78rem; color: var(--muted); }
+.mixCfgRow { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: 0.88rem; }
+.mixCfgRow select { margin-left: 6px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
+.statsSummary { font-size: 0.92rem; margin: 8px 0 12px; }
+.statsList { overflow-y: auto; max-height: 24vh; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.statsCatHead, .statsHistRow { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; }
+.mpMissedList { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; text-align: left; }
+.mpMissedItem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); font-size: 0.88rem; }
+.mpMissedNum { font-weight: 700; color: var(--accent); }
+.mpMissedStem { flex: 1 1 200px; }
+.mpMissedMeta { font-size: 0.8rem; color: var(--muted); }

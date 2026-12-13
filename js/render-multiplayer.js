@@ -213,13 +213,44 @@ function renderMpPlaying() {
     ${hostPanel}`;
 }
 
+function mpMostMissedHtml(limit = 5) {
+  const players = Object.keys(mpRoom?.players || {});
+  if (!players.length || !Array.isArray(mpRoom?.questions)) return "";
+  const items = [];
+  for (let i = 0; i < mpRoom.questions.length; i++) {
+    const rev = mpRoom.reveal?.[i];
+    if (!rev || !rev.answer) continue;
+    const ansMap = mpRoom.answers?.[i] || {};
+    let wrong = 0, answered = 0;
+    for (const uid of players) {
+      const a = ansMap[uid];
+      if (a === undefined || a === null) continue;
+      answered++;
+      if (a !== rev.answer) wrong++;
+    }
+    if (wrong > 0) {
+      const snippet = String(mpRoom.questions[i]?.question || "").replace(/\s+/g, " ").slice(0, 90);
+      items.push({ idx: i, wrong, answered, answer: rev.answer, snippet });
+    }
+  }
+  if (!items.length) return "";
+  items.sort((a, b) => b.wrong - a.wrong || a.idx - b.idx);
+  const rows = items.slice(0, limit).map((it) => `
+    <div class="mpMissedItem">
+      <span class="mpMissedNum mono">#${it.idx + 1}</span>
+      <span class="mpMissedStem">${escapeHtml(it.snippet)}</span>
+      <span class="mpMissedMeta mono">${it.wrong}/${it.answered} salah · Kunci ${escapeHtml(it.answer)}</span>
+    </div>`).join("");
+  return `<div class="sectionLabel">Soal paling banyak salah</div><div class="mpMissedList">${rows}</div>`;
+}
+
 function renderMpEnded() {
   if (!mpIsHost && mpRoom.meta?.cbt) return renderMpCbtEnded();
   if (mpIsHost) {
     const board = mpLeaderboard();
     const rows = board.map((b, k) => `
       <div class="mpRow"><span>${k + 1}. ${escapeHtml(b.name)}</span><span class="mono">${b.score}/${mpRoom.meta.count}</span></div>`).join("");
-    return `<div class="sectionLabel">Papan skor</div>${rows || `<p class="mpSub">Belum ada pemain.</p>`}`;
+    return `<div class="sectionLabel">Papan skor</div>${rows || `<p class="mpSub">Belum ada pemain.</p>`}${mpMostMissedHtml()}`;
   }
   return `
     <div class="sectionLabel">Selesai!</div>
@@ -325,6 +356,7 @@ function renderMpCbtEnded() {
     <p class="mpBig mono">${mpMyScore()}/${mpRoom.meta.count}</p>
     <div class="sectionLabel">Tinjau jawaban</div>
     ${mpCbtReviewListHtml()}
+    ${mpMostMissedHtml()}
     <p class="mpSub">Tunggu host menutup room.</p>`;
 }
 
