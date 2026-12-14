@@ -125,14 +125,24 @@ function renderCustomCard() {
     const id = CUSTOM_PREFIX + rec.id;
     const active = !selecting && activePackage?.id === id;
     const on = picked.has(rec.id);
+    const menuOpen = !selecting && customMenuId === rec.id;
     return `
-        <div class="customRow${selecting ? " selecting" : ""}${on ? " picked" : ""}">
-          <button class="packageItem${active ? " active" : ""}" data-pkg="${escapeAttr(id)}" data-rec="${escapeAttr(rec.id)}">
-            ${selecting ? `<span class="selBox" aria-hidden="true">${on ? svgIcon("check") : ""}</span>` : ""}
-            <span class="pkgTitle">${rec.tag ? `<span class="customTagPill">${escapeHtml(rec.tag)}</span> ` : ""}${escapeHtml(rec.title)}</span>
-            <span class="pkgMeta">${rec.count} soal \u00B7 ${formatDateShort(rec.savedAt)}</span>
-          </button>
-          ${selecting ? "" : `<button class="resetBtn customTagBtn" data-tag-custom="${escapeAttr(rec.id)}" title="Atur folder/tag">${svgIcon("folder")}</button><button class="resetBtn customDlBtn" data-dl-csv="${escapeAttr(rec.id)}" title="Ekspor .csv">CSV</button><button class="resetBtn customDlBtn" data-dl-quiz="${escapeAttr(rec.id)}" title="Unduh .docx">${AI_DL_ICON}</button><button class="resetBtn customDelBtn" data-del-custom="${escapeAttr(rec.id)}" title="Hapus kuis">${svgIcon("trash")}</button>`}
+        <div class="customItemWrap${menuOpen ? " menuOpen" : ""}">
+          <div class="customRow${selecting ? " selecting" : ""}${on ? " picked" : ""}">
+            <button class="packageItem${active ? " active" : ""}" data-pkg="${escapeAttr(id)}" data-rec="${escapeAttr(rec.id)}">
+              ${selecting ? `<span class="selBox" aria-hidden="true">${on ? svgIcon("check") : ""}</span>` : ""}
+              <span class="pkgTitle">${escapeHtml(rec.title)}</span>
+              <span class="pkgMeta">${rec.count} soal \u00B7 ${formatDateShort(rec.savedAt)}${rec.tag ? ` \u00B7 <span class="customTagPill">${escapeHtml(rec.tag)}</span>` : ""}</span>
+            </button>
+            ${selecting ? "" : `<button type="button" class="resetBtn customMoreBtn${menuOpen ? " active" : ""}" data-custom-menu="${escapeAttr(rec.id)}" aria-expanded="${menuOpen}" aria-label="Opsi lainnya" title="Opsi lainnya">&middot;&middot;&middot;</button>`}
+          </div>
+          ${menuOpen ? `
+          <div class="customActionDrawer">
+            <button type="button" class="customActBtn" data-tag-custom="${escapeAttr(rec.id)}">${svgIcon("folder")} ${rec.tag ? "Ubah Tag" : "Tambah Tag"}</button>
+            <button type="button" class="customActBtn" data-dl-csv="${escapeAttr(rec.id)}">${AI_DL_ICON} CSV</button>
+            <button type="button" class="customActBtn" data-dl-quiz="${escapeAttr(rec.id)}">${AI_DL_ICON} .docx</button>
+            <button type="button" class="customActBtn danger" data-del-custom="${escapeAttr(rec.id)}">${svgIcon("trash")} Hapus</button>
+          </div>` : ""}
         </div>`;
   }).join("");
   const head = selecting
@@ -626,6 +636,13 @@ function attachPickerHandlers() {
   });
 
 
+  app.querySelectorAll("[data-custom-menu]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.customMenu;
+      customMenuId = customMenuId === id ? null : id;
+      render();
+    });
+  });
   app.querySelectorAll("[data-custom-tag]").forEach((btn) => {
     btn.addEventListener("click", () => { customTagFilter = btn.dataset.customTag || "all"; render(); });
   });

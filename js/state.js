@@ -80,6 +80,7 @@ let tentamenQuestions = [];
 let tentamenAnswers = []; // array sejajar index: huruf | "skipped" | null
 let tentamenConfidence = []; // "sure" | "guess" | null
 let customTagFilter = "all";
+let customMenuId = null;
 let currentIdx = 0;
 let timeLeft = 0;
 let qPhase = "answering"; // "answering" | "answered_manual" | "answered_timeout"
