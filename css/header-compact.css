@@ -21,10 +21,19 @@ h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !
 .progressTop { display: none !important; }
 .progressCard { padding: 8px 12px !important; margin-bottom: 8px !important; }
 
-/* Toolbar satu baris di semua tema: Acak dan Reset ikon saja, nyala/mati dibedakan lewat warna */
-.modeBarInner { flex-wrap: nowrap !important; }
+/* Toolbar satu baris di semua tema: tinggi seragam, tanpa tombol gepeng atau teks turun baris */
+.modeBarInner { flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none !important; -webkit-overflow-scrolling: touch; }
+.modeBarInner::-webkit-scrollbar { display: none; }
+.modeBarInner > * { flex-shrink: 0 !important; }
+.pillBtn { white-space: nowrap !important; height: 34px !important; padding: 0 12px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+.hideToggleBtn, .muteBtn, .kbdHelpBtn { height: 34px !important; min-width: 34px !important; }
 .shuffleBtn .lbl, .resetBtn .lbl { display: none !important; }
-.shuffleBtn, .resetBtn { width: 34px !important; height: 34px !important; min-width: 0 !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+.shuffleBtn, .resetBtn { width: 34px !important; height: 34px !important; min-width: 34px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+@media (max-width: 480px) {
+  .modeBarInner { gap: 5px !important; }
+  .pillBtn { height: 32px !important; padding: 0 10px !important; font-size: 0.76rem !important; }
+  .hideToggleBtn, .muteBtn, .kbdHelpBtn, .shuffleBtn, .resetBtn { width: 32px !important; min-width: 32px !important; height: 32px !important; }
+}
 .shuffleBtn svg, .resetBtn svg { width: 1.05rem !important; height: 1.05rem !important; }
 .shuffleBtn:not(.active) { opacity: 0.5 !important; }
 body.p5 h1.pkgTitleActive, body.doksli h1.pkgTitleActive { letter-spacing: 0.02em !important; }

@@ -1,5 +1,5 @@
 // Network-first: selalu ambil versi terbaru, fallback ke cache kalau offline.
-const CACHE = "soalin-v27";
+const CACHE = "soalin-v28";
 
 self.addEventListener("install", () => self.skipWaiting());
 
