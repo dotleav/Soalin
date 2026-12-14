@@ -21,88 +21,111 @@ function renderSettingsCard() {
   const volPct = Math.round(volume * 100);
   const current = THEME_OPTIONS.find((o) => o.value === theme) || THEME_OPTIONS[1];
   const adminOn = typeof isAdminMode === "function" && isAdminMode();
+  const optShuf = typeof optShuffleOn !== "undefined" && optShuffleOn;
+  const dailyTgt = typeof getStudyStreak === "function" ? getStudyStreak().target : 20;
   return `
     <div class="settingsCard">
       <div class="sectionLabel">${svgIcon("settings")} Pengaturan</div>
 
+      <div class="settingsGroupLabel">Tampilan</div>
+      <div class="settingsGroup">
+        <div class="settingsRow">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle themeModeTitle">${current.icon} Mode UI</span>
+            <span class="settingsRowDesc">${escapeHtml(current.label)}</span>
+          </div>
+          <button class="themeModeToggle" id="themeModeToggleBtn" aria-expanded="${themeMenuOpen}" aria-label="Pilih mode UI">
+            <span class="themeModeChevron${themeMenuOpen ? " open" : ""}">${svgIcon("chevron-down")}</span>
+          </button>
+        </div>
+        ${themeMenuOpen ? `
+        <div class="themeModeOptions">
+          <div class="themeGroupLabel">Standar</div>
+          <div class="themeModeOptionsGrid">
+            ${THEME_OPTIONS.filter((o) => ["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
+              <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
+                <span class="themeModeOptionIcon">${o.icon}</span>
+                <span>${o.label}</span>
+              </button>
+            `).join("")}
+          </div>
+          <div class="themeGroupLabel">Tema Karakter &amp; Meme</div>
+          <div class="themeModeOptionsGrid">
+            ${THEME_OPTIONS.filter((o) => !["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
+              <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
+                <span class="themeModeOptionIcon">${o.icon}</span>
+                <span>${o.label}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>` : ""}
+        <div class="settingsRow">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle">${svgIcon("document")} Ukuran Teks Soal</span>
+          </div>
+          <div class="textSizeGroup" role="group" aria-label="Ukuran teks soal">
+            <button type="button" class="textSizeBtn${textSize === "sm" ? " active" : ""}" data-text-size="sm">Kecil</button>
+            <button type="button" class="textSizeBtn${textSize === "md" ? " active" : ""}" data-text-size="md">Normal</button>
+            <button type="button" class="textSizeBtn${textSize === "lg" ? " active" : ""}" data-text-size="lg">Besar</button>
+          </div>
+        </div>
+      </div>
 
+      <div class="settingsGroupLabel">Audio</div>
+      <div class="settingsGroup">
+        <div class="settingsRow settingsRow-col">
+          <div class="settingsRowHead">
+            <span class="settingsRowTitle">${svgIcon("speaker")} Volume Suara</span>
+            <span class="volumeVal mono" id="volumeVal">${volPct}%</span>
+          </div>
+          <div class="volumeSliderRow">
+            <span class="volumeIcon">${svgIcon("speaker-off")}</span>
+            <input type="range" min="0" max="100" step="1" value="${volPct}" class="volumeSlider" id="volumeSlider" aria-label="Volume suara">
+            <span class="volumeIcon">${svgIcon("speaker")}</span>
+          </div>
+        </div>
+        ${renderAnswertoneCard()}
+      </div>
 
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle themeModeTitle">${current.icon} Mode UI: ${current.label}</span>
+      <div class="settingsGroupLabel">Latihan</div>
+      <div class="settingsGroup">
+        <div class="settingsRow">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle">${svgIcon("award")} Target Soal Harian</span>
+          </div>
+          <div class="textSizeGroup" role="group" aria-label="Target soal harian">
+            ${[10, 20, 30, 50].map(n => `<button type="button" class="textSizeBtn dailyTargetBtn${dailyTgt === n ? " active" : ""}" data-daily-target="${n}">${n}</button>`).join("")}
+          </div>
         </div>
-        <button class="themeModeToggle" id="themeModeToggleBtn" aria-expanded="${themeMenuOpen}" aria-label="Pilih mode UI">
-          <span class="themeModeChevron${themeMenuOpen ? " open" : ""}">${svgIcon("chevron-down")}</span>
-        </button>
+        <div class="settingsRow">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle">${svgIcon("shuffle")} Acak Urutan Opsi (A–E)</span>
+            <span class="settingsRowDesc">Acak posisi pilihan jawaban tiap soal</span>
+          </div>
+          <button type="button" role="switch" aria-checked="${optShuf}" class="settingsSwitch${optShuf ? " active" : ""}" id="settingsOptShuffleBtn" aria-label="Acak urutan opsi A sampai E"><span class="settingsSwitchThumb"></span></button>
+        </div>
       </div>
-      ${themeMenuOpen ? `
-      <div class="themeModeOptions">
-        <div class="themeGroupLabel">Standar</div>
-        <div class="themeModeOptionsGrid">
-          ${THEME_OPTIONS.filter((o) => ["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
-            <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
-              <span class="themeModeOptionIcon">${o.icon}</span>
-              <span>${o.label}</span>
-            </button>
-          `).join("")}
-        </div>
-        <div class="themeGroupLabel">Tema Karakter &amp; Meme</div>
-        <div class="themeModeOptionsGrid">
-          ${THEME_OPTIONS.filter((o) => !["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
-            <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
-              <span class="themeModeOptionIcon">${o.icon}</span>
-              <span>${o.label}</span>
-            </button>
-          `).join("")}
-        </div>
-      </div>` : ""}
 
-      <div class="settingsRow settingsRow-noBorder">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">${svgIcon("speaker")} Volume Suara</span>
+      <div class="settingsGroupLabel">Data &amp; Sistem</div>
+      <div class="settingsGroup">
+        <div class="settingsRow">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle">${svgIcon("key")} Admin mode</span>
+            <span class="settingsRowDesc">${adminOn ? "Aktif — menampilkan paket khusus" : "Nonaktif"}</span>
+          </div>
+          <button type="button" role="switch" aria-checked="${adminOn}" class="settingsSwitch${adminOn ? " active" : ""}" id="adminModeToggleBtn" aria-label="Admin mode"><span class="settingsSwitchThumb"></span></button>
         </div>
-      </div>
-      <div class="volumeSliderRow">
-        <span class="volumeIcon">${svgIcon("speaker-off")}</span>
-        <input type="range" min="0" max="100" step="1" value="${volPct}" class="volumeSlider" id="volumeSlider" aria-label="Volume suara">
-        <span class="volumeIcon">${svgIcon("speaker")}</span>
-        <span class="volumeVal mono" id="volumeVal">${volPct}%</span>
-      </div>
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">Ukuran Teks Soal</span>
+        <div class="settingsRow settingsRow-col">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle">${svgIcon("folder")} Cadangkan Data</span>
+            <span class="settingsRowDesc">Simpan atau pulihkan progres &amp; kuis lokal</span>
+          </div>
+          <div class="backupRow">
+            <button type="button" class="backupBtn" id="exportBackupBtn">Export Backup</button>
+            <label class="backupBtn" for="importBackupInput">Import Backup</label>
+            <input type="file" id="importBackupInput" accept=".json,application/json" hidden>
+          </div>
         </div>
-        <div class="textSizeGroup" role="group" aria-label="Ukuran teks soal">
-          <button type="button" class="textSizeBtn${textSize === "sm" ? " active" : ""}" data-text-size="sm">Kecil</button>
-          <button type="button" class="textSizeBtn${textSize === "md" ? " active" : ""}" data-text-size="md">Normal</button>
-          <button type="button" class="textSizeBtn${textSize === "lg" ? " active" : ""}" data-text-size="lg">Besar</button>
-        </div>
-      </div>
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">Target Soal Harian</span>
-        </div>
-        <div class="textSizeGroup" role="group" aria-label="Target soal harian">
-          ${(() => { const t = typeof getStudyStreak === "function" ? getStudyStreak().target : 20; return [10, 20, 30, 50].map(n => `<button type="button" class="textSizeBtn dailyTargetBtn${t === n ? " active" : ""}" data-daily-target="${n}">${n}</button>`).join(""); })()}
-        </div>
-      </div>
-      ${renderAnswertoneCard()}
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">Acak Urutan Opsi (A–E)</span>
-        </div>
-        <button type="button" class="atBulkBtn${typeof optShuffleOn !== "undefined" && optShuffleOn ? " active" : ""}" id="settingsOptShuffleBtn">${typeof optShuffleOn !== "undefined" && optShuffleOn ? "Aktif" : "Nonaktif"}</button>
-      </div>
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">Admin mode</span>
-        </div>
-        <button type="button" class="atBulkBtn${adminOn ? " active" : ""}" id="adminModeToggleBtn">${adminOn ? "Nonaktifkan" : "Aktifkan"}</button>
-      </div>
-      <div class="backupRow">
-        <button type="button" class="atBulkBtn" id="exportBackupBtn">Export Backup</button>
-        <label class="atBulkBtn" for="importBackupInput">Import Backup</label>
-        <input type="file" id="importBackupInput" accept=".json,application/json" hidden>
       </div>
     </div>
   `;

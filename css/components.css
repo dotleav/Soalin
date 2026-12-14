@@ -552,14 +552,38 @@
     background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md);
     padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-card);
   }
-  .settingsRow {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 0; border-bottom: 1px solid var(--border-light);
+  .settingsGroupLabel {
+    font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--muted2); margin: 12px 2px 6px;
   }
+  .settingsGroup {
+    background: var(--card-soft); border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+    padding: 0 12px;
+  }
+  .settingsRow {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px 12px; flex-wrap: wrap;
+    padding: 11px 0; border-bottom: 1px solid var(--border-light);
+  }
+  .settingsGroup > .settingsRow:last-child,
+  .settingsGroup > .atWrap:last-child { border-bottom: none; }
+  .settingsRow.settingsRow-col { flex-direction: column; align-items: stretch; gap: 8px; }
+  .settingsRowHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .settingsRow.settingsRow-noBorder { border-bottom: none; padding-bottom: 2px; }
-  .settingsRowText { display: flex; flex-direction: column; gap: 2px; }
-  .settingsRowTitle { font-weight: 700; font-size: 0.88rem; color: var(--text); }
+  .settingsRowText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .settingsRowTitle { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.88rem; color: var(--text); }
+  .settingsRowTitle svg { flex-shrink: 0; color: var(--muted); }
   .settingsRowDesc { font-size: 0.72rem; color: var(--muted2); }
+  .settingsSwitch {
+    position: relative; flex-shrink: 0; width: 44px; height: 24px; border-radius: 999px;
+    border: 1.5px solid var(--border); background: var(--card); cursor: pointer; padding: 0;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .settingsSwitchThumb {
+    position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%;
+    background: var(--muted2); transition: transform 0.18s ease, background 0.18s ease;
+  }
+  .settingsSwitch.active { background: var(--accent); border-color: var(--accent); }
+  .settingsSwitch.active .settingsSwitchThumb { transform: translateX(20px); background: #fff; }
 
   .themeModeToggle {
     flex-shrink: 0; width: 34px; height: 34px; border-radius: var(--radius-sm);
@@ -607,6 +631,7 @@
 
   /* ── Answertone (pilih suara jawaban) ── */
   .atWrap { border-top: 1px solid var(--border-light); margin-top: 6px; padding-top: 2px; }
+  .settingsGroup .atWrap { border-top: none; margin-top: 0; padding-top: 0; }
   .atHead { border-bottom: none; }
   .atBody { padding: 4px 0 2px; }
   .atBulk { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; padding: 6px 0 10px; }

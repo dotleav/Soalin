@@ -343,15 +343,27 @@
 
 /* 10. Backup Row */
 .backupRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-light);
 }
-.backupRow .atBulkBtn {
+.backupBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
   cursor: pointer;
+  text-align: center;
+}
+.backupBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* 11. Mode Latihan: Search, Jump-to-Number, & Bookmark */
@@ -536,13 +548,17 @@ main.wrap { padding-bottom: 84px; }
 
 .textSizeGroup {
   display: inline-flex;
-  gap: 6px;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
 }
 .textSizeBtn {
   padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border);
-  background: var(--card-soft);
+  border-radius: 7px;
+  border: none;
+  background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 0.76rem;
@@ -550,7 +566,6 @@ main.wrap { padding-bottom: 84px; }
   cursor: pointer;
 }
 .textSizeBtn.active {
-  border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
 }
