@@ -142,6 +142,7 @@ body.darkv2 .trophy, body.lightv2 .trophy { display: none; }
 
 /* Minimal: tombol ikon saja di v2. Teks tetap ada untuk pembaca layar dan tooltip. */
 body.darkv2 .iconBtn .lbl, body.lightv2 .iconBtn .lbl { display: none; }
+body.darkv2 #pomoBtn.active .lbl, body.lightv2 #pomoBtn.active .lbl { display: inline; margin-left: 5px; font-size: 0.78rem; }
 body.darkv2 .iconBtn, body.lightv2 .iconBtn { min-width: 38px; min-height: 38px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; }
 body.darkv2 .iconBtn svg, body.lightv2 .iconBtn svg { width: 1.2rem; height: 1.2rem; }
 body.darkv2 .shuffleBtn:not(.active), body.lightv2 .shuffleBtn:not(.active) { color: var(--muted2); border-color: var(--border-light); }
