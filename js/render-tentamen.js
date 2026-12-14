@@ -134,7 +134,7 @@ function renderTentamenRunning() {
   } else {
     html += (q.isIsian
       ? renderIsianCard(q, qNum, tentamenAnswers[currentIdx])
-      : renderQuestionCard(q, qNum, tentamenAnswers[currentIdx], qPhase !== "answering")) + confBarHtml(currentIdx);
+      : renderQuestionCard(q, qNum, tentamenAnswers[currentIdx], qPhase !== "answering", { lock: qPhase !== "answering" })) + confBarHtml(currentIdx);
   }
 
   if (isTimeout) {
@@ -229,7 +229,7 @@ function renderTentamenResults() {
     if (tentamenResultFilter === "wrong" && tentamenIsCorrect(idx)) return;
     html += q.isIsian
       ? renderIsianCard(q, idx + 1, tentamenAnswers[idx])
-      : renderQuestionCard(q, idx + 1, tentamenAnswers[idx], true);
+      : renderQuestionCard(q, idx + 1, tentamenAnswers[idx], true, { lock: true });
   });
   html += `</div>`;
 
@@ -286,6 +286,6 @@ function tentamenReviewViewerHtml(i) {
   const a = tentamenAnswers[i];
   const ok = tentamenIsCorrect(i);
   let html = `<div class="trvBanner ${ok ? "ok" : "bad"}">Meninjau soal ${i + 1} \u00B7 ${ok ? "dijawab benar" : "dijawab salah"}</div>`;
-  html += q.isIsian ? renderIsianCard(q, i + 1, a) : renderQuestionCard(q, i + 1, a, true);
+  html += q.isIsian ? renderIsianCard(q, i + 1, a) : renderQuestionCard(q, i + 1, a, true, { lock: true });
   return html;
 }

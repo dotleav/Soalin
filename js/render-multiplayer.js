@@ -163,7 +163,8 @@ function renderMpPlaying() {
 
   // Kartu soal memakai komponen yang sama dengan Mode Tentamen. Kunci jawaban hanya
   // ikut setelah dibuka (rev). "" = belum menjawab, tapi kunci tetap disorot saat dibuka.
-  const qv = rev ? { ...q, answer: rev.answer, explanation: rev.explanation, explanationImages: rev.explanationImages } : q;
+  const mpQid = q.id || `mp:${mpRoomCode || "room"}:${i}`;
+  const qv = rev ? { ...q, id: mpQid, answer: rev.answer, explanation: rev.explanation, explanationImages: rev.explanationImages } : { ...q, id: mpQid };
   const chosen = my === undefined ? (rev ? "" : undefined) : my;
   const card = renderQuestionCard(qv, i + 1, chosen, !!rev, {
     free: false,
@@ -319,7 +320,8 @@ function renderMpCbtPlaying() {
 
   const grid = Array.from({ length: total }, (_, k) =>
     `<button class="cbtNum${k === i ? " current" : ""}${mpMyAnswers[k] !== undefined ? " done" : ""}" data-mp-act="cbtjump" data-idx="${k}" aria-label="Soal ${k + 1}">${k + 1}</button>`).join("");
-  const card = q ? renderQuestionCard(q, i + 1, my, false, { free: !locked, lock: locked, optAttrs: `data-mp-act="answer"` }) : "";
+  const qCard = q ? { ...q, id: q.id || `mp:${mpRoomCode || "room"}:${i}` } : null;
+  const card = qCard ? renderQuestionCard(qCard, i + 1, my, false, { free: !locked, lock: locked, optAttrs: `data-mp-act="answer"` }) : "";
   const status = timedOut ? `<div class="timeoutNotice">${svgIcon("warning")} <span>Waktu paket habis. Jawaban dikunci.</span></div>`
     : done ? `<div class="mpFeedback ok">${svgIcon("check")} Kamu sudah selesai. Menunggu pemain lain…</div>` : "";
   const submit = locked ? "" : `<div class="cbtSubmitSlot"><button class="startTentamenBtn cbtSubmitBtn" data-mp-act="cbtdone" style="background:${cbtColor};">${svgIcon("check")} Selesai</button></div>`;

@@ -80,3 +80,113 @@ test("mpMostMissedHtml merangkum soal dengan jumlah salah terbanyak di akhir roo
   assert.ok(html.includes("2/3 salah"));
   assert.ok(!html.includes("#2"));
 });
+
+test("renderQuestionCard mendukung eliminasi opsi di semua mode (Latihan, Tentamen, CBT, Mabar)", () => {
+  const stateSrc = fs.readFileSync(path.join(root, "js/state.js"), "utf8");
+  const eStart = stateSrc.indexOf("// ── Eliminasi opsi");
+  const eEnd = stateSrc.indexOf("// ── Target Harian", eStart);
+  const cardsSrc = fs.readFileSync(path.join(root, "js/render-cards.js"), "utf8");
+
+  const ctx = {
+    window: { _dkOn: () => false },
+    theme: "default",
+    quizMode: "biasa",
+    tentamenState: "idle",
+    mpScreen: null,
+    biasaBookmarks: new Set(),
+    cbtActive: () => false,
+    escapeHtml: (x) => String(x ?? ""),
+    escapeAttr: (x) => String(x ?? ""),
+    svgIcon: (n) => `<svg data-i="${n}"></svg>`,
+    srsBarHtml: () => "",
+    aiExplainBoxHtml: () => "",
+    cardImageHtml: () => "",
+    optionImageHtml: () => "",
+  };
+  vm.createContext(ctx);
+  vm.runInContext(stateSrc.slice(eStart, eEnd), ctx);
+  vm.runInContext(cardsSrc, ctx);
+
+  const q = { id: "Q1", question: "Tes?", options: { A: "Opsi A", B: "Opsi B" }, answer: "A" };
+  ctx.toggleOptEliminated("Q1", "B");
+
+  // 1. Latihan: aktif sebelum jawab, nonaktif setelah jawab
+  ctx.quizMode = "biasa";
+  const latOpen = ctx.renderQuestionCard(q, 1, null, true);
+  assert.ok(latOpen.includes("optStrikeBtn"));
+  assert.ok(latOpen.includes("eliminated"));
+  const latDone = ctx.renderQuestionCard(q, 1, "A", true);
+  assert.ok(!latDone.includes("optStrikeBtn"));
+
+  // 2. Tentamen reguler: aktif saat answering, nonaktif saat locked / done
+  ctx.quizMode = "tentamen";
+  ctx.tentamenState = "running";
+  assert.ok(ctx.renderQuestionCard(q, 1, null, false, { lock: false }).includes("optStrikeBtn"));
+  assert.ok(!ctx.renderQuestionCard(q, 1, null, true, { lock: true }).includes("optStrikeBtn"));
+  ctx.tentamenState = "done";
+  assert.ok(!ctx.renderQuestionCard(q, 1, "A", true, { lock: true }).includes("optStrikeBtn"));
+
+  // 3. CBT: aktif meski sudah memilih jawaban (free: true), nonaktif saat lock: true
+  ctx.tentamenState = "running";
+  ctx.cbtActive = () => true;
+  assert.ok(ctx.renderQuestionCard(q, 1, "A", false, { free: true, lock: false }).includes("optStrikeBtn"));
+  assert.ok(!ctx.renderQuestionCard(q, 1, "A", false, { free: false, lock: true }).includes("optStrikeBtn"));
+
+  // 4. Multiplayer (tanpa q.id sekalipun tetap dapat cardId fallback & optStrikeBtn)
+  ctx.cbtActive = () => false;
+  ctx.quizMode = "biasa";
+  ctx.mpScreen = "room";
+  const qMp = { question: "Soal Mabar?", options: { A: "A1", B: "B1" } };
+  const mpOpen = ctx.renderQuestionCard(qMp, 1, undefined, false, { free: false, lock: false });
+  assert.ok(mpOpen.includes("optStrikeBtn"));
+  assert.ok(mpOpen.includes('data-strike-qid="__q_1"'));
+  assert.ok(!ctx.renderQuestionCard(qMp, 1, "A", false, { free: false, lock: false }).includes("optStrikeBtn"));
+  assert.ok(!ctx.renderQuestionCard(qMp, 1, undefined, false, { free: false, lock: true }).includes("optStrikeBtn"));
+});
+
+test("formatAiTextHtml merapikan markdown menjadi HTML aman tanpa simbol ** atau *", () => {
+  const cardsSrc = fs.readFileSync(path.join(root, "js/render-cards.js"), "utf8");
+  const ctx = {
+    escapeHtml: (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+    escapeAttr: (x) => String(x ?? ""),
+    svgIcon: () => "",
+  };
+  vm.createContext(ctx);
+  vm.runInContext(cardsSrc, ctx);
+
+  const sample = "Kunci **E benar**. Target: **Fe³⁺**.\n\n- **B:** Salah satu\n- **C:** Salah dua\n\n*Tips: ingat A3!* <script>alert(1)</script>";
+  const html = ctx.formatAiTextHtml(sample);
+  assert.ok(!html.includes("**"));
+  assert.ok(!html.includes("*Tips"));
+  assert.ok(html.includes("<strong>E benar</strong>"));
+  assert.ok(html.includes("<ul><li><strong>B:</strong> Salah satu</li>"));
+  assert.ok(html.includes("<em>Tips: ingat A3!</em>"));
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+});
+
+test("aiExplainBoxHtml menampilkan riwayat chat dan form tanya lanjutan", () => {
+  const cardsSrc = fs.readFileSync(path.join(root, "js/render-cards.js"), "utf8");
+  const ctx = {
+    escapeHtml: (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+    escapeAttr: (x) => String(x ?? ""),
+    svgIcon: () => "",
+    mpScreen: null,
+    aiExplainBusy: new Set(),
+    aiExplainErrors: {},
+    aiExplainKey: (id) => `pkg::${id}`,
+    askAiExplain: () => {},
+    aiExplainThreadOf: () => [
+      { role: "assistant", text: "Kunci **A benar**." },
+      { role: "user", text: "Kenapa bukan B?" },
+      { role: "assistant", text: "Karena B untuk kasus akut." },
+    ],
+  };
+  vm.createContext(ctx);
+  vm.runInContext(cardsSrc, ctx);
+
+  const html = ctx.aiExplainBoxHtml("Q1");
+  assert.ok(html.includes("aiChatForm"));
+  assert.ok(html.includes("aiChatBubble user"));
+  assert.ok(html.includes("Kenapa bukan B?"));
+  assert.ok(html.includes("<strong>A benar</strong>"));
+});

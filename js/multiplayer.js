@@ -307,6 +307,7 @@ function mpLeave() {
   mpScreen = null;
   mpError = "";
   mpBusy = false;
+  if (typeof eliminatedOpts !== "undefined") eliminatedOpts.clear();
   pickerOpen = true;
 }
 

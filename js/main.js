@@ -362,6 +362,27 @@ app.addEventListener("contextmenu", (e) => {
   strikeBtn.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
 });
 
+app.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const sb = e.target && e.target.closest ? e.target.closest(".optStrikeBtn") : null;
+  if (!sb) return;
+  e.preventDefault();
+  e.stopPropagation();
+  sb.click();
+});
+
+app.addEventListener("submit", (e) => {
+  const form = e.target && e.target.closest ? e.target.closest(".aiChatForm") : null;
+  if (!form) return;
+  e.preventDefault();
+  const qid = form.dataset.aiChatQid;
+  const input = form.querySelector(".aiChatInput");
+  const text = input ? input.value.trim() : "";
+  if (!qid || !text || typeof sendAiChat !== "function") return;
+  input.value = "";
+  sendAiChat(qid, text);
+});
+
 // ── Keyboard shortcuts untuk belajar di desktop ───────────────────────────
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return; }

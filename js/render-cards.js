@@ -104,8 +104,8 @@ function renderIsianCard(q, qNum, answeredValue) {
     bodyHtml = `
       ${isianBusyIds.has(q.id) ? `<div class="tapHint">${svgIcon("hourglass")} Menilai jawaban…</div>` : ""}
       <div class="isianInputRow">
-        <textarea class="isianInput" data-qid="${escapeAttr(q.id)}" rows="2" placeholder="Ketik jawabanmu di sini…"></textarea>
-        <button class="isianSubmitBtn" data-qid="${escapeAttr(q.id)}" title="Kirim jawaban" aria-label="Kirim jawaban">${svgIcon("chevron-right")}</button>
+        <textarea class="isianInput" data-qid="${escapeAttr(cardId)}" rows="2" placeholder="Ketik jawabanmu di sini…"></textarea>
+        <button class="isianSubmitBtn" data-qid="${escapeAttr(cardId)}" title="Kirim jawaban" aria-label="Kirim jawaban">${svgIcon("chevron-right")}</button>
       </div>
     `;
   }
@@ -155,29 +155,103 @@ function srsBarHtml(qid) {
   `;
 }
 
+function formatAiTextHtml(text) {
+  const inlineFmt = (line) => {
+    let out = escapeHtml(line);
+    out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/__(.+?)__/g, "<strong>$1</strong>");
+    out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+    out = out.replace(/(^|[\s(>])\*([^*\n]+?)\*(?=[\s.,;:!?)<]|$)/g, "$1<em>$2</em>");
+    return out;
+  };
+  const out = [];
+  let mode = null;
+  let para = [];
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.join("<br>")}</p>`); para = []; } };
+  const closeList = () => { if (mode) { out.push(`</${mode}>`); mode = null; } };
+
+  for (const rawLine of String(text || "").replace(/\r\n/g, "\n").split("\n")) {
+    const line = rawLine.trim();
+    if (!line) { flushPara(); closeList(); continue; }
+    const h = line.match(/^#{1,4}\s+(.+)$/);
+    if (h) { flushPara(); closeList(); out.push(`<div class="aiMdH">${inlineFmt(h[1])}</div>`); continue; }
+    const ul = line.match(/^(?:[-*]|\u2022)\s+(.+)$/);
+    if (ul) {
+      flushPara();
+      if (mode !== "ul") { closeList(); out.push("<ul>"); mode = "ul"; }
+      out.push(`<li>${inlineFmt(ul[1])}</li>`);
+      continue;
+    }
+    const ol = line.match(/^\d+[.)]\s+(.+)$/);
+    if (ol) {
+      flushPara();
+      if (mode !== "ol") { closeList(); out.push("<ol>"); mode = "ol"; }
+      out.push(`<li>${inlineFmt(ol[1])}</li>`);
+      continue;
+    }
+    closeList();
+    para.push(inlineFmt(line));
+  }
+  flushPara();
+  closeList();
+  return out.join("");
+}
+
 function aiExplainBoxHtml(qid) {
   if (typeof askAiExplain !== "function" || (typeof mpScreen !== "undefined" && mpScreen)) return "";
   const busy = typeof aiExplainBusy !== "undefined" && aiExplainBusy.has(qid);
-  const cached = typeof aiExplainOf === "function" ? aiExplainOf(qid) : "";
-  return `
-    <div class="aiExplainWrap">
-      ${cached ? `
-        <div class="aiExplainBox">
-          <div class="tag">${svgIcon("sparkle")} Penjelasan AI</div>
-          <p>${escapeHtml(cached)}</p>
-        </div>` : `
+  const key = typeof aiExplainKey === "function" ? aiExplainKey(qid) : qid;
+  const err = (typeof aiExplainErrors !== "undefined" && aiExplainErrors[key]) || "";
+  let thread = typeof aiExplainThreadOf === "function" ? aiExplainThreadOf(qid) : [];
+  if (!thread.length && typeof aiExplainOf === "function") {
+    const single = aiExplainOf(qid);
+    if (single) thread = [{ role: "assistant", text: single }];
+  }
+  const errHtml = err ? `<div class="aiChatErr">${escapeHtml(err)}</div>` : "";
+  if (!thread.length) {
+    return `
+      <div class="aiExplainWrap">
         <button type="button" class="aiExplainBtn" data-ai-explain="${escapeAttr(qid)}"${busy ? " disabled" : ""}>
           ${svgIcon("sparkle")} ${busy ? "Menjelaskan…" : "Tanya AI"}
-        </button>`}
+        </button>
+        ${errHtml}
+      </div>
+    `;
+  }
+  const msgsHtml = thread.map((m) => m.role === "user"
+    ? `<div class="aiChatBubble user">${escapeHtml(m.text)}</div>`
+    : `<div class="aiChatBubble assistant">${formatAiTextHtml(m.text)}</div>`
+  ).join("");
+  return `
+    <div class="aiExplainWrap">
+      <div class="aiExplainBox">
+        <div class="tag">${svgIcon("sparkle")} Tanya AI</div>
+        <div class="aiChatMsgs">
+          ${msgsHtml}
+          ${busy ? `<div class="aiChatTyping">Menjelaskan…</div>` : ""}
+        </div>
+        ${errHtml}
+        <form class="aiChatForm" data-ai-chat-qid="${escapeAttr(qid)}">
+          <input type="text" class="aiChatInput" placeholder="Tanya lanjutan tentang soal ini…" autocomplete="off"${busy ? " disabled" : ""}>
+          <button type="submit" class="aiChatSendBtn"${busy ? " disabled" : ""}>${busy ? "…" : "Kirim"}</button>
+        </form>
+      </div>
     </div>
   `;
 }
 
 function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
+  const cardId = q.id || `__q_${qNum}`;
   const isAnswered = chosen !== undefined && chosen !== null;
   const showState = revealAnswer && isAnswered;
   const oExp = q.optionExplanations || {};
-  const canStrike = ((typeof quizMode !== "undefined" && quizMode === "biasa" && !showState) || (typeof cbtActive === "function" && cbtActive() && !opts.lock));
+  const isLocked = !!(opts.lock || (isAnswered && !opts.free));
+  const canStrike = !showState && !isLocked && (
+    (typeof mpScreen !== "undefined" && !!mpScreen) ||
+    typeof quizMode === "undefined" ||
+    quizMode !== "tentamen" ||
+    typeof tentamenState === "undefined" ||
+    tentamenState === "running"
+  );
 
   const optEntries = typeof getDisplayOptionEntries === "function" ? getDisplayOptionEntries(q) : Object.entries(q.options).map(([l, t]) => ({ origLetter: l, displayLetter: l, text: t }));
   const optionsHtml = optEntries.map(({ origLetter: letter, displayLetter, text }) => {
@@ -187,7 +261,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     const locked = (opts.lock || (isAnswered && !opts.free)) ? " locked" : "";
     const imgSrc = (q.optionImages || {})[letter];
     if (imgSrc) cls += " hasImg";
-    const struck = canStrike && typeof isOptEliminated === "function" && isOptEliminated(q.id, letter);
+    const struck = canStrike && typeof isOptEliminated === "function" && isOptEliminated(cardId, letter);
     if (struck) cls += " eliminated";
 
     if (!showState) {
@@ -213,7 +287,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     const expHtml = (showState && oExp[letter]) ? `<span class="optExp">${expTag}${escapeHtml(oExp[letter])}</span>` : "";
 
     return `
-      <button class="${cls}${locked}" data-qid="${escapeAttr(q.id)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
+      <button class="${cls}${locked}" data-qid="${escapeAttr(cardId)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
         <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : displayLetter}</span>
         <span class="optBody">
           ${imgSrc ? optionImageHtml(imgSrc) : ""}
@@ -221,7 +295,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
           ${expHtml}
         </span>
         ${icon}
-        ${canStrike ? `<span role="button" tabindex="0" class="optStrikeBtn" data-strike-qid="${escapeAttr(q.id)}" data-strike-letter="${escapeAttr(letter)}" title="${struck ? "Batal coret opsi" : "Coret opsi (eliminasi)"}" aria-label="${struck ? "Batal coret opsi" : "Coret opsi"} ${escapeAttr(letter)}">×</span>` : ""}
+        ${canStrike ? `<span role="button" tabindex="0" class="optStrikeBtn" data-strike-qid="${escapeAttr(cardId)}" data-strike-letter="${escapeAttr(letter)}" title="${struck ? "Batal coret opsi" : "Coret opsi (eliminasi)"}" aria-label="${struck ? "Batal coret opsi" : "Coret opsi"} ${escapeAttr(letter)}">×</span>` : ""}
       </button>
     `;
   }).join("");
@@ -255,7 +329,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
   `;
 
   return `
-    <div class="qCard${hasSideImg ? " qHasSideImg" : ""}" data-qid="${escapeAttr(q.id)}">
+    <div class="qCard${hasSideImg ? " qHasSideImg" : ""}" data-qid="${escapeAttr(cardId)}">
       <div class="qMeta">
         ${hasSideImg ? `<span class="imgBadge">${svgIcon("image")} Bergambar</span>` : ""}
         ${qBookmarkBtnHtml(q.id)}

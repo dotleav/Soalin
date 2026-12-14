@@ -696,7 +696,24 @@
 .aiExplainWrap { margin-top: 10px; }
 .aiExplainBtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 0.84rem; font-weight: 600; cursor: pointer; }
 .aiExplainBtn:hover:not(:disabled) { border-color: var(--accent); }
-.aiExplainBox { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); font-size: 0.92rem; line-height: 1.55; white-space: pre-wrap; }
+.aiExplainBox { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); font-size: 0.92rem; line-height: 1.55; }
+.aiExplainBox .tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.82rem; color: var(--accent); margin-bottom: 10px; }
+.aiChatMsgs { display: flex; flex-direction: column; gap: 10px; }
+.aiChatBubble.assistant { color: var(--text); }
+.aiChatBubble.assistant p { margin: 0 0 8px; }
+.aiChatBubble.assistant p:last-child { margin-bottom: 0; }
+.aiChatBubble.assistant ul, .aiChatBubble.assistant ol { margin: 4px 0 8px; padding-left: 18px; }
+.aiChatBubble.assistant li { margin-bottom: 4px; }
+.aiChatBubble.assistant code { padding: 1px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); font-size: 0.85em; }
+.aiMdH { font-weight: 700; margin: 6px 0 4px; }
+.aiChatBubble.user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--accent); color: #fff; font-size: 0.88rem; line-height: 1.45; word-break: break-word; }
+.aiChatTyping { font-size: 0.82rem; color: var(--muted); font-style: italic; }
+.aiChatErr { margin-top: 8px; font-size: 0.82rem; color: var(--wrong, #ef4444); }
+.aiChatForm { display: flex; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.aiChatInput { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.88rem; }
+.aiChatInput:focus { outline: none; border-color: var(--accent); }
+.aiChatSendBtn { padding: 8px 14px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-size: 0.84rem; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.aiChatSendBtn:disabled { opacity: 0.55; cursor: not-allowed; }
 .mixModal { max-width: 520px; width: 92vw; max-height: 85vh; display: flex; flex-direction: column; }
 .mixPkgList { overflow-y: auto; max-height: 40vh; display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
 .mixPkgItem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 0.9rem; }

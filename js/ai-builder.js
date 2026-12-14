@@ -765,41 +765,92 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// ── Tanya AI: penjelasan mendalam per kartu soal ──────────────────────────
+// ── Tanya AI: chat penjelasan mendalam per kartu soal ─────────────────────
 const AI_EXPLAIN_KEY = "soalin_ai_explain_v1";
 let aiExplainCache = {};
 try { aiExplainCache = JSON.parse(localStorage.getItem(AI_EXPLAIN_KEY)) || {}; } catch { aiExplainCache = {}; }
 const aiExplainBusy = new Set();
+const aiExplainErrors = {};
 
 const aiExplainKey = (qid) => `${activePackage?.id || ""}::${qid}`;
-const aiExplainOf = (qid) => aiExplainCache[aiExplainKey(qid)] || "";
+function aiExplainThreadOf(qid) {
+  const raw = aiExplainCache[aiExplainKey(qid)];
+  if (!raw) return [];
+  if (typeof raw === "string") return raw.trim() ? [{ role: "assistant", text: raw.trim() }] : [];
+  return Array.isArray(raw) ? raw.filter((m) => m && typeof m.text === "string" && m.text.trim()) : [];
+}
+const aiExplainOf = (qid) => {
+  const t = aiExplainThreadOf(qid);
+  return t.length ? t[0].text : "";
+};
+
+function saveAiExplainCache() {
+  const keys = Object.keys(aiExplainCache);
+  while (keys.length > 60) delete aiExplainCache[keys.shift()];
+  try { localStorage.setItem(AI_EXPLAIN_KEY, JSON.stringify(aiExplainCache)); } catch { /* noop */ }
+}
+
+function aiQuestionContext(q, qid) {
+  const opts = Object.entries(q.options || {}).map(([k, v]) => `${k}. ${v}`).join("\n");
+  let chosen = "";
+  if (typeof quizMode !== "undefined" && quizMode === "tentamen" && Array.isArray(tentamenQuestions) && Array.isArray(tentamenAnswers)) {
+    const tIdx = tentamenQuestions.findIndex((x) => x && x.id === qid);
+    if (tIdx >= 0 && typeof tentamenAnswers[tIdx] === "string" && tentamenAnswers[tIdx] !== "skipped") chosen = tentamenAnswers[tIdx];
+  } else if (typeof biasaAnswersMap === "object" && biasaAnswersMap) {
+    chosen = biasaAnswersMap[qid] || "";
+  }
+  const ctx = `Soal kedokteran:\n${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci jawaban: ${q.answer}${chosen ? `\nJawaban pengguna: ${chosen}` : ""}${q.explanation ? `\nCatatan awal: ${q.explanation}` : ""}`;
+  return { ctx, hasOpts: !!opts };
+}
 
 async function askAiExplain(qid) {
   const q = allQuestions.find((x) => x.id === qid);
   if (!q || aiExplainBusy.has(qid)) return;
+  const key = aiExplainKey(qid);
+  delete aiExplainErrors[key];
   aiExplainBusy.add(qid);
   render();
   try {
-    const opts = Object.entries(q.options || {}).map(([k, v]) => `${k}. ${v}`).join("\n");
-    let chosen = "";
-    if (typeof quizMode !== "undefined" && quizMode === "tentamen" && Array.isArray(tentamenQuestions) && Array.isArray(tentamenAnswers)) {
-      const tIdx = tentamenQuestions.findIndex((x) => x && x.id === qid);
-      if (tIdx >= 0 && typeof tentamenAnswers[tIdx] === "string" && tentamenAnswers[tIdx] !== "skipped") chosen = tentamenAnswers[tIdx];
-    } else if (typeof biasaAnswersMap === "object" && biasaAnswersMap) {
-      chosen = biasaAnswersMap[qid] || "";
-    }
-    const point2 = opts
+    const { ctx, hasOpts } = aiQuestionContext(q, qid);
+    const point2 = hasOpts
       ? "(2) mengapa opsi lain (terutama jawaban pengguna jika salah) tidak tepat"
       : "(2) konsep atau kesalahan umum yang sering membuat jawaban keliru";
-    const prompt = `Soal kedokteran:\n${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci jawaban: ${q.answer}${chosen ? `\nJawaban pengguna: ${chosen}` : ""}${q.explanation ? `\nCatatan awal: ${q.explanation}` : ""}\n\nJelaskan dengan bahasa Indonesia yang ringkas, jelas, dan klinis: (1) mengapa kunci jawaban benar, ${point2}, dan (3) tips ingat / jembatan keledai singkat jika ada. Maksimal 150 kata.`;
-    const text = await aiCall("Kamu tutor kedokteran yang ringkas dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
-    const key = aiExplainKey(qid);
-    aiExplainCache[key] = String(text || "").trim();
-    const keys = Object.keys(aiExplainCache);
-    if (keys.length > 60) delete aiExplainCache[keys[0]];
-    try { localStorage.setItem(AI_EXPLAIN_KEY, JSON.stringify(aiExplainCache)); } catch { /* noop */ }
+    const prompt = `${ctx}\n\nJelaskan dengan bahasa Indonesia yang ringkas, jelas, dan klinis: (1) mengapa kunci jawaban benar, ${point2}, dan (3) tips ingat / jembatan keledai singkat jika ada. Maksimal 150 kata.`;
+    const text = await aiCall("Kamu tutor kedokteran yang ringkas, hangat, dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
+    const clean = String(text || "").trim();
+    if (!clean) throw new Error("Balasan AI kosong.");
+    aiExplainCache[key] = [{ role: "assistant", text: clean }];
+    saveAiExplainCache();
   } catch (e) {
-    alert(`Gagal meminta penjelasan AI: ${e.message}`);
+    aiExplainErrors[key] = `Gagal meminta penjelasan AI: ${e.message}`;
+  } finally {
+    aiExplainBusy.delete(qid);
+    render();
+  }
+}
+
+async function sendAiChat(qid, userText) {
+  const msg = String(userText || "").trim();
+  const q = allQuestions.find((x) => x.id === qid);
+  if (!q || !msg || aiExplainBusy.has(qid)) return;
+  const key = aiExplainKey(qid);
+  const prev = aiExplainThreadOf(qid);
+  delete aiExplainErrors[key];
+  aiExplainCache[key] = [...prev, { role: "user", text: msg }].slice(-20);
+  aiExplainBusy.add(qid);
+  render();
+  try {
+    const { ctx } = aiQuestionContext(q, qid);
+    const history = prev.slice(-8).map((m) => `${m.role === "user" ? "Mahasiswa" : "Tutor"}: ${m.text}`).join("\n");
+    const prompt = `${ctx}${history ? `\n\nRiwayat chat sebelumnya:\n${history}` : ""}\n\nPertanyaan lanjutan mahasiswa: ${msg}\n\nJawab langsung, ringkas, dan klinis dalam bahasa Indonesia (maksimal 150 kata).`;
+    const text = await aiCall("Kamu tutor kedokteran yang ringkas, interaktif, dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
+    const clean = String(text || "").trim();
+    if (!clean) throw new Error("Balasan AI kosong.");
+    aiExplainCache[key] = [...aiExplainThreadOf(qid), { role: "assistant", text: clean }].slice(-20);
+    saveAiExplainCache();
+  } catch (e) {
+    aiExplainCache[key] = prev;
+    aiExplainErrors[key] = `Gagal mengirim pesan: ${e.message}`;
   } finally {
     aiExplainBusy.delete(qid);
     render();
