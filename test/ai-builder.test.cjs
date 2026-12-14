@@ -23,7 +23,7 @@ function load(aiCallStub) {
     constSrc,
     ...FNS.map(fnSrc),
     `function reconPrompt(chunk, nos) { return "NOS:" + nos.join(",") + "\\n" + chunk; }`,
-    `({ classifyDump, splitQuestionBlocks, groupBlocks, poolRun, reconRun, materiPlan, GEN_CAP })`,
+    `({ aiJson, classifyDump, splitQuestionBlocks, groupBlocks, poolRun, reconRun, materiPlan, materiRun, GEN_CAP })`,
   ].join("\n");
   return vm.runInNewContext(code, { aiCall: aiCallStub });
 }
@@ -128,4 +128,50 @@ test("GEN_CAP mendukung minimal 50 soal dari materi", () => {
   assert.ok(api.GEN_CAP >= 50);
   const plan = api.materiPlan(Array.from({ length: 60 }, (_, i) => i));
   assert.ok(plan.reduce((a, p) => a + p.q, 0) >= 50);
+});
+
+test("aiJson membersihkan koma gantung dan karakter kontrol dari balasan LLM", () => {
+  const api = load(async () => "");
+  const parsed = api.aiJson("```json\n{\n  \"soal\": [{\"no\": 1, \"stem\": \"Tes\x07\",}],\n}\n```");
+  assert.equal(parsed.soal[0].no, 1);
+  assert.equal(parsed.soal[0].stem, "Tes");
+});
+
+test("classifyDump mengenali bank soal bernomor tanpa opsi, tapi menjaga daftar materi biasa", () => {
+  const api = load(async () => "");
+  const bankTanpaOpsi = [
+    "1. Apa terapi lini pertama syok anafilaktik?",
+    "2. Sebutkan antidotum keracunan parasetamol?",
+    "3. Apa mekanisme kerja furosemid?",
+    "4. Kapan pemberian insulin IV dimulai pada KAD?",
+    "5. Apa trias klasik tamponade jantung?",
+  ];
+  assert.equal(api.classifyDump(bankTanpaOpsi), "soal");
+
+  const slideMateri = [
+    "Farmakologi Kardiovaskular",
+    "1. Definisi hipertensi",
+    "2. Mekanisme kerja ACE inhibitor",
+    "3. Efek samping batuk kering",
+    "4. Kontraindikasi pada kehamilan",
+    "5. Dosis awal kaptopril",
+  ];
+  assert.equal(api.classifyDump(slideMateri), "materi");
+});
+
+test("reconRun memparsing nomor soal string seperti Q1 dan 2.", async () => {
+  const api = load(async () => JSON.stringify({
+    soal: [
+      { no: "Q1", stem: "Soal satu", opsi: { A: "a", B: "b" }, kunci: "A" },
+      { no: "2.", stem: "Soal dua", opsi: { A: "c", B: "d" }, kunci: "B" },
+    ],
+    isian: [],
+  }));
+  const res = await api.reconRun({ lines: ["1. Soal satu", "A. a", "B. b", "2. Soal dua", "A. c", "B. d"] }, () => {});
+  assert.deepEqual(J(res.soal.map((x) => x.no)), [1, 2]);
+});
+
+test("materiRun menampilkan error AI asli jika semua batch gagal", async () => {
+  const api = load(async () => { throw new Error("Permintaan AI timeout, coba lagi."); });
+  await assert.rejects(api.materiRun({ lines: ["Materi fisiologi ginjal."] }, () => "prompt", () => {}), /timeout/);
 });

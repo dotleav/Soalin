@@ -37,21 +37,46 @@ const baseName = (n) => n.replace(/\.(docx|pdf)$/i, "");
 
 // ── Panggilan AI ──────────────────────────────────────────────────────────
 async function aiCall(system, user, maxTokens = 4000) {
-  const res = await fetch(AI_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, user, maxTokens }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || typeof data.text !== "string") throw new Error(data.error || `AI tidak merespons (${res.status}).`);
-  return data.text;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 55000) : null;
+    try {
+      const res = await fetch(AI_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ system, user, maxTokens }),
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.text === "string") return data.text;
+      const retryable = res.status === 429 || res.status >= 500;
+      lastErr = new Error(data.error || `AI tidak merespons (${res.status}).`);
+      if (!retryable || attempt === 2) throw lastErr;
+      const ra = Number(res.headers?.get?.("retry-after"));
+      const waitMs = res.status === 429 && Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 4000) : 800 * (attempt + 1);
+      await new Promise((r) => setTimeout(r, waitMs));
+    } catch (e) {
+      if (e && e.name === "AbortError") lastErr = new Error("Permintaan AI timeout, coba lagi.");
+      else if (lastErr && e === lastErr) throw e;
+      else lastErr = e instanceof Error ? e : new Error("Gagal menghubungi AI.");
+      if (attempt === 2) throw lastErr;
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error("Gagal menghubungi AI.");
 }
 
 function aiJson(text) {
   const s = String(text).replace(/```(?:json)?/gi, "");
   const a = s.indexOf("{"), b = s.lastIndexOf("}");
   if (a < 0 || b < a) throw new Error("Format balasan AI tidak valid.");
-  try { return JSON.parse(s.slice(a, b + 1)); } catch { throw new Error("Format balasan AI tidak valid."); }
+  const raw = s.slice(a, b + 1);
+  try { return JSON.parse(raw); } catch { /* coba bersihkan koma gantung / karakter kontrol */ }
+  const cleaned = raw.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").replace(/,\s*([}\]])/g, "$1");
+  try { return JSON.parse(cleaned); } catch { throw new Error("Format balasan AI tidak valid."); }
 }
 
 // ── Baca isi file (docx / pdf) jadi baris teks; gambar → placeholder [[IMG:k]] ──
@@ -118,12 +143,14 @@ async function dumpSource(buf) {
   return { lines: lines.flatMap((l) => l.split("\n").map((s) => s.trim()).filter(Boolean)), images };
 }
 
-// Soal = minimal 2 nomor soal + 2 opsi huruf, atau 2 baris kunci/tabel bernomor. Selain itu materi.
+// Soal = minimal 2 nomor soal + 2 opsi huruf, 2 baris kunci/tabel, atau bank soal bernomor tanpa opsi. Selain itu materi.
 function classifyDump(lines) {
   const nums = lines.filter((l) => QSTART.test(l)).length;
   const opts = lines.filter((l) => /^(?:\([A-Ea-e]\)|[A-Ea-e][.):-])(?=\s|$)/.test(l)).length;
   const tabled = lines.filter((l) => /^(kunci|\d{1,3}\s*\|)/i.test(l)).length;
-  return (nums >= 2 && opts >= 2) || tabled >= 2 ? "soal" : "materi";
+  const qMarks = lines.filter((l) => QSTART.test(l) && /\?/.test(l)).length;
+  const hasAnswerCue = lines.some((l) => /^(?:bagian\s*[123]|kunci(?:\s+jawaban)?|jawaban)\b/i.test(l));
+  return (nums >= 2 && opts >= 2) || tabled >= 2 || (nums >= 5 && qMarks >= 3) || (nums >= 10 && hasAnswerCue) ? "soal" : "materi";
 }
 
 // Potong teks per ±max karakter di batas baris (supaya soal tidak terpotong di tengah).
@@ -170,12 +197,13 @@ ${chunk}`;
 
 const MCQ_STYLE = `Tulis setiap soal sebagai KASUS klinis singkat (vignette) dengan pertanyaan tentang diagnosis, pemeriksaan, tatalaksana, obat, mekanisme, atau langkah berikutnya. Jangan membuat pertanyaan hafalan, dan jangan memakai frasa "menurut materi".`;
 
-function mcqPrompt(chunk, mode, q) {
+function mcqPrompt(chunk, mode, q, partIdx = 0, totalParts = 1) {
   const m = MCQ_MODES[mode];
   const rule = m.tf
     ? `Buat pernyataan (bukan kasus) yang bisa benar atau salah. Opsi HANYA "A": "Benar" dan "B": "Salah". Kunci A atau B.`
     : `${MCQ_STYLE} Buat opsi ${m.letters.join(", ")}: satu kunci dan pengecoh yang masuk akal, setopik, serta setara panjang dan gayanya. Kunci tidak boleh ditandai dengan cara apa pun.`;
-  return `Buat ${q} soal pilihan ganda dari materi berikut, tidak lebih. ${rule}
+  const splitNote = totalParts > 1 ? `\nBagian ${partIdx + 1}/${totalParts}: pilih konsep yang berbeda agar tidak mengulang soal lain dari materi ini.` : "";
+  return `Buat ${q} soal pilihan ganda dari materi berikut, tidak lebih. ${rule}${splitNote}
 Setiap opsi punya "penjelasanOpsi" singkat, dan soal punya "penjelasan" singkat.
 Jika materi berisi penanda gambar [[IMG:k]] yang relevan dengan soal, sertakan indeks angkanya di "gambarSoal": [k], selain itu [].
 Format JSON: {"soal":[{"stem":"","gambarSoal":[],"opsi":{"A":""},"penjelasanOpsi":{"A":""},"kunci":"A","penjelasan":""}]}
@@ -184,13 +212,13 @@ MATERI:
 ${chunk}`;
 }
 
-const flashPrompt = (chunk, q) => `Buat ${q} flashcard dari materi berikut, tidak lebih. "depan" berisi istilah, konsep, atau pertanyaan singkat. "belakang" berisi definisi atau jawaban inti yang ringkas dengan terminologi baku. Jika kartu merujuk gambar [[IMG:k]], sertakan di "gambarSoal": [k].
+const flashPrompt = (chunk, q, partIdx = 0, totalParts = 1) => `Buat ${q} flashcard dari materi berikut, tidak lebih. "depan" berisi istilah, konsep, atau pertanyaan singkat. "belakang" berisi definisi atau jawaban inti yang ringkas dengan terminologi baku. Jika kartu merujuk gambar [[IMG:k]], sertakan di "gambarSoal": [k].${totalParts > 1 ? ` Bagian ${partIdx + 1}/${totalParts}: ambil konsep berbeda.` : ""}
 Format JSON: {"kartu":[{"depan":"","belakang":"","gambarSoal":[]}]}
 
 MATERI:
 ${chunk}`;
 
-const isianPrompt = (chunk, q) => `Buat ${q} soal isian singkat dari materi berikut, tidak lebih. Setiap soal menanyakan konsep inti. "jawaban" berisi kunci jawaban yang inti dan ringkas (satu istilah atau satu kalimat pendek) dengan terminologi baku. Jika soal merujuk gambar [[IMG:k]], sertakan di "gambarSoal": [k].
+const isianPrompt = (chunk, q, partIdx = 0, totalParts = 1) => `Buat ${q} soal isian singkat dari materi berikut, tidak lebih. Setiap soal menanyakan konsep inti. "jawaban" berisi kunci jawaban yang inti dan ringkas (satu istilah atau satu kalimat pendek) dengan terminologi baku. Jika soal merujuk gambar [[IMG:k]], sertakan di "gambarSoal": [k].${totalParts > 1 ? ` Bagian ${partIdx + 1}/${totalParts}: ambil konsep berbeda.` : ""}
 Format JSON: {"isian":[{"soal":"","jawaban":"","gambarSoal":[]}]}
 
 MATERI:
@@ -241,15 +269,16 @@ function reconBuild(soal, isian, images) {
     if (!map.has(i)) { map.set(i, blobs.length); blobs.push(images[i]); }
     return map.get(i);
   };
-  const byNo = (a, b) => Number(a.no) - Number(b.no);
+  const qNo = (v) => Number(String(v ?? "").match(/\d+/)?.[0] || 0);
+  const byNo = (a, b) => qNo(a.no) - qNo(b.no);
   const seen = new Set(), seenI = new Set(), normal = [], broken = [], isianQs = [], nos = new Set();
 
   for (const s of [...soal].sort(byNo)) {
-    const no = Number(s.no);
+    const no = qNo(s.no);
     if (!no || seen.has(no)) continue;
     seen.add(no); nos.add(no);
     const stem = String(s.stem || "").trim();
-    const m = s.rusak ? null : normMcq(s, LETTERS5);
+    const m = s.rusak || !stem ? null : normMcq(s, LETTERS5);
     if (!m) {
       broken.push({ id: `Q${no}`, category: "Soal Rusak", question: stem, questionImages: (s.gambarSoal || []).map(imgRef).filter((x) => x !== null), options: {}, optionExplanations: {}, answer: "", explanation: String(s.penjelasan || "").trim(), explanationImages: [], isBroken: true });
       continue;
@@ -258,10 +287,11 @@ function reconBuild(soal, isian, images) {
     normal.push(mcqQuestion(`Q${no}`, stem, m, imgs, s.penjelasan));
   }
   for (const s of [...isian].sort(byNo)) {
-    const no = Number(s.no), soalTxt = String(s.soal || "").trim();
+    const no = qNo(s.no), soalTxt = String(s.soal || "").trim();
     if (!no || !soalTxt || seenI.has(no) || seen.has(no)) continue;
     seenI.add(no); nos.add(no);
-    isianQs.push({ id: `QI${no}`, category: "Soal Isian", question: soalTxt, questionImages: [], options: {}, answer: String(s.jawaban || "").trim(), explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: true });
+    const imgs = (s.gambarSoal || []).map(imgRef).filter((x) => x !== null);
+    isianQs.push({ id: `QI${no}`, category: "Soal Isian", question: soalTxt, questionImages: imgs, options: {}, answer: String(s.jawaban || "").trim(), explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: true });
   }
   const questions = [...normal, ...broken, ...isianQs];
   return { questions, blobs, nos, counts: { normal: normal.length, broken: broken.length, isian: isianQs.length } };
@@ -325,7 +355,8 @@ async function reconBatchOnce(batch) {
   const text = batch.map((b) => b.lines.join("\n")).join("\n");
   const j = aiJson(await aiCall(AI_SYS_JSON, reconPrompt(text, nos), 8000));
   const want = new Set(nos);
-  const keep = (arr) => (Array.isArray(arr) ? arr : []).filter((s) => want.has(Number(s.no)));
+  const qNo = (v) => Number(String(v ?? "").match(/\d+/)?.[0] || 0);
+  const keep = (arr) => (Array.isArray(arr) ? arr : []).map((s) => ({ ...s, no: qNo(s?.no) })).filter((s) => want.has(s.no));
   return { soal: keep(j.soal), isian: keep(j.isian) };
 }
 
@@ -397,20 +428,22 @@ async function materiRun(dump, mkPrompt, progress) {
   const basePlan = materiPlan(all, cap);
   const plan = [];
   for (const item of basePlan) {
-    let rem = item.q;
+    const totalParts = Math.ceil(item.q / 8);
+    let rem = item.q, partIdx = 0;
     while (rem > 0) {
       const q = Math.min(8, rem);
-      plan.push({ c: item.c, q });
+      plan.push({ c: item.c, q, partIdx: partIdx++, totalParts });
       rem -= q;
     }
   }
   const parts = [];
-  let done = 0;
-  await poolRun(plan, RECON_CONC, async ({ c, q }, i) => {
-    try { parts[i] = aiJson(await aiCall(AI_SYS_JSON, mkPrompt(c, q), Math.min(8000, 600 * q + 800))); }
-    catch { /* bagian yang gagal dilewati; soal dari bagian lain tetap dipakai */ }
+  let done = 0, failed = 0, firstErr = null;
+  await poolRun(plan, RECON_CONC, async ({ c, q, partIdx, totalParts }, i) => {
+    try { parts[i] = aiJson(await aiCall(AI_SYS_JSON, mkPrompt(c, q, partIdx, totalParts), Math.min(8000, 600 * q + 800))); }
+    catch (e) { failed++; firstErr ??= e; }
     progress(`Membuat soal ${++done}/${plan.length}…`);
   });
+  if (failed === plan.length && firstErr) throw firstErr;
   return { parts: parts.filter(Boolean), sampled: all.length > basePlan.length };
 }
 
@@ -441,9 +474,9 @@ async function jobRekon(u, progress) {
 // ── Job: buat soal dari materi ───────────────────────────────────────────
 async function jobMateri(u, kind, progress) {
   const dump = await dumpSource(await u.blob.arrayBuffer());
-  const mk = kind === "flash" ? flashPrompt : kind === "isian" ? isianPrompt : (c, q) => mcqPrompt(c, kind, q);
+  const mk = kind === "flash" ? flashPrompt : kind === "isian" ? isianPrompt : (c, q, pi, tp) => mcqPrompt(c, kind, q, pi, tp);
   const { parts, sampled } = await materiRun(dump, mk, progress);
-  const questions = [], blobs = [], imgMap = new Map();
+  const questions = [], blobs = [], imgMap = new Map(), seenStems = new Set();
   const imgRef = (k) => {
     const i = Number(k);
     if (!dump.images[i]) return null;
@@ -452,21 +485,28 @@ async function jobMateri(u, kind, progress) {
   };
   const imgsOf = (arr) => (Array.isArray(arr) ? arr : []).map(imgRef).filter((x) => x !== null);
   const nextId = (p) => `${p}${questions.length + 1}`;
+  const isUnique = (txt) => {
+    const k = txt.toLowerCase().replace(/\s+/g, " ");
+    if (!k || seenStems.has(k)) return false;
+    seenStems.add(k);
+    return true;
+  };
   for (const p of parts) {
     if (kind === "flash") {
       for (const k of p.kartu || []) {
         const d = String(k.depan || "").trim(), b = String(k.belakang || "").trim();
-        if (d && b) questions.push({ id: nextId("QI"), category: "Flashcards", question: d, questionImages: imgsOf(k.gambarSoal), options: {}, answer: b, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: false });
+        if (d && b && isUnique(d)) questions.push({ id: nextId("QI"), category: "Flashcards", question: d, questionImages: imgsOf(k.gambarSoal), options: {}, answer: b, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: false });
       }
     } else if (kind === "isian") {
       for (const s of p.isian || []) {
         const q = String(s.soal || "").trim(), a = String(s.jawaban || "").trim();
-        if (q && a) questions.push({ id: nextId("QI"), category: "Soal Isian", question: q, questionImages: imgsOf(s.gambarSoal), options: {}, answer: a, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: true });
+        if (q && a && isUnique(q)) questions.push({ id: nextId("QI"), category: "Soal Isian", question: q, questionImages: imgsOf(s.gambarSoal), options: {}, answer: a, explanation: "", explanationImages: [], isBroken: false, isIsian: true, aiGrade: true });
       }
     } else {
       for (const s of p.soal || []) {
-        const m = normMcq(s, MCQ_MODES[kind].letters);
-        if (m) questions.push(mcqQuestion(nextId("Q"), String(s.stem || "").trim(), m, imgsOf(s.gambarSoal), s.penjelasan));
+        const stem = String(s.stem || "").trim();
+        const m = stem ? normMcq(s, MCQ_MODES[kind].letters) : null;
+        if (m && isUnique(stem)) questions.push(mcqQuestion(nextId("Q"), stem, m, imgsOf(s.gambarSoal), s.penjelasan));
       }
     }
   }
@@ -741,8 +781,17 @@ async function askAiExplain(qid) {
   render();
   try {
     const opts = Object.entries(q.options || {}).map(([k, v]) => `${k}. ${v}`).join("\n");
-    const chosen = (typeof biasaAnswersMap === "object" && biasaAnswersMap[qid]) || "";
-    const prompt = `Soal kedokteran:\n${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci jawaban: ${q.answer}${chosen ? `\nJawaban pengguna: ${chosen}` : ""}${q.explanation ? `\nCatatan awal: ${q.explanation}` : ""}\n\nJelaskan dengan bahasa Indonesia yang ringkas, jelas, dan klinis: (1) mengapa kunci jawaban benar, (2) mengapa opsi lain (terutama jawaban pengguna jika salah) tidak tepat, dan (3) tips ingat / jembatan keledai singkat jika ada. Maksimal 150 kata.`;
+    let chosen = "";
+    if (typeof quizMode !== "undefined" && quizMode === "tentamen" && Array.isArray(tentamenQuestions) && Array.isArray(tentamenAnswers)) {
+      const tIdx = tentamenQuestions.findIndex((x) => x && x.id === qid);
+      if (tIdx >= 0 && typeof tentamenAnswers[tIdx] === "string" && tentamenAnswers[tIdx] !== "skipped") chosen = tentamenAnswers[tIdx];
+    } else if (typeof biasaAnswersMap === "object" && biasaAnswersMap) {
+      chosen = biasaAnswersMap[qid] || "";
+    }
+    const point2 = opts
+      ? "(2) mengapa opsi lain (terutama jawaban pengguna jika salah) tidak tepat"
+      : "(2) konsep atau kesalahan umum yang sering membuat jawaban keliru";
+    const prompt = `Soal kedokteran:\n${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci jawaban: ${q.answer}${chosen ? `\nJawaban pengguna: ${chosen}` : ""}${q.explanation ? `\nCatatan awal: ${q.explanation}` : ""}\n\nJelaskan dengan bahasa Indonesia yang ringkas, jelas, dan klinis: (1) mengapa kunci jawaban benar, ${point2}, dan (3) tips ingat / jembatan keledai singkat jika ada. Maksimal 150 kata.`;
     const text = await aiCall("Kamu tutor kedokteran yang ringkas dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
     const key = aiExplainKey(qid);
     aiExplainCache[key] = String(text || "").trim();

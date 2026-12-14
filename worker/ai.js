@@ -12,7 +12,7 @@ const ALLOWED = [
   "http://127.0.0.1:5500",
 ];
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQ = 30;
+const RATE_MAX_REQ = 90;
 const ipHits = new Map();
 
 function checkRateLimit(ip) {
@@ -88,7 +88,9 @@ async function callClassaiWithRetry(apiKey, payload) {
     });
     lastRes = r;
     if (r.ok || (r.status !== 429 && r.status < 500) || attempt === 1) return r;
-    await new Promise((res) => setTimeout(res, 600));
+    const ra = Number(r.headers.get("retry-after"));
+    const waitMs = r.status === 429 && Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 3000) : 800;
+    await new Promise((res) => setTimeout(res, waitMs));
   }
   return lastRes;
 }
@@ -117,7 +119,13 @@ export default {
     if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
 
     const ip = req.headers.get("cf-connecting-ip") || "unknown";
-    if (!checkRateLimit(ip)) return json({ error: "Terlalu banyak permintaan, tunggu sebentar." }, 429);
+    if (!checkRateLimit(ip)) {
+      return new Response(JSON.stringify({ error: "Terlalu banyak permintaan, tunggu sebentar." }), {
+        status: 429,
+        headers: { ...cors, "Content-Type": "application/json", "Retry-After": "10" },
+      });
+    }
+    if (!env.CLASSAI_KEY) return json({ error: "Konfigurasi kunci AI di server belum lengkap." }, 500);
 
     const { system = "", user = "", maxTokens = 4000, stream = false } = await req.json().catch(() => ({}));
     if (typeof user !== "string" || !user.trim() || user.length > 60000 || typeof system !== "string") {
@@ -128,7 +136,7 @@ export default {
       const r = await callClassaiWithRetry(env.CLASSAI_KEY, {
         model: AI_MODEL,
         messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: user }],
-        max_tokens: Math.min(Number(maxTokens) || 4000, 8000),
+        max_tokens: Math.max(1, Math.min(Math.floor(Number(maxTokens)) || 4000, 8000)),
         temperature: 0.2,
         ...(stream ? { stream: true } : {}),
       });
