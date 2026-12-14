@@ -397,17 +397,17 @@ function renderPickerScreen() {
       return `<label class="mixPkgItem"><input type="checkbox" class="mixPkgChk" value="${escapeAttr(p.id)}"${checked}><span>${escapeHtml(p.title)}</span><span class="pkgMeta">${escapeHtml(p.category || "")}</span></label>`;
     }).join("");
     html += `
-      <div class="adminGateBackdrop" id="mixedCbtBackdrop">
-        <div class="adminGateModal mixModal" role="dialog" aria-modal="true" aria-labelledby="mixedCbtTitle">
-          <div class="adminGateHead">
-            <h2 id="mixedCbtTitle">CBT Gabungan</h2>
-            <button type="button" class="adminGateClose" id="mixedCbtCloseBtn" aria-label="Tutup">${svgIcon("close")}</button>
+      <div class="kbdModalBackdrop" id="mixedCbtBackdrop">
+        <div class="kbdModal mixModal" role="dialog" aria-modal="true" aria-labelledby="mixedCbtTitle">
+          <div class="kbdModalHead">
+            <span id="mixedCbtTitle">${svgIcon("shuffle")} CBT Gabungan</span>
+            <button type="button" class="kbdModalClose" id="mixedCbtCloseBtn" aria-label="Tutup">${svgIcon("close")}</button>
           </div>
           <p class="adminGateDesc">Pilih minimal 2 paket soal untuk digabung ke satu sesi CBT.</p>
           <div class="mixPkgList">${pkgRows || "<p class='mpSub'>Belum ada paket.</p>"}</div>
           <div class="mixCfgRow">
-            <label>Jumlah soal <select id="mixedCbtCountSel">${[20, 50, 100, 150].map(n => `<option value="${n}"${mixedCbtCount === n ? " selected" : ""}>${n} soal</option>`).join("")}</select></label>
-            <label>Durasi <select id="mixedCbtMinSel">${[30, 60, 90, 120, 180].map(m => `<option value="${m}"${mixedCbtMinutes === m ? " selected" : ""}>${m} menit</option>`).join("")}</select></label>
+            <label class="mixCfgField"><span>Jumlah soal</span><select id="mixedCbtCountSel">${[20, 50, 100, 150].map(n => `<option value="${n}"${mixedCbtCount === n ? " selected" : ""}>${n} soal</option>`).join("")}</select></label>
+            <label class="mixCfgField"><span>Durasi</span><select id="mixedCbtMinSel">${[30, 60, 90, 120, 180].map(m => `<option value="${m}"${mixedCbtMinutes === m ? " selected" : ""}>${m} menit</option>`).join("")}</select></label>
           </div>
           <p class="adminGateErr" id="mixedCbtErr"></p>
           <div class="adminGateActions">
@@ -426,20 +426,23 @@ function renderPickerScreen() {
       </div>`).join("");
     const histRows = st.examHistory.map((h) => `
       <div class="statsHistRow">
-        <span>${escapeHtml(h.pkgTitle)} · ${escapeHtml(h.mode || "")}</span>
+        <span class="statsHistTitle">${escapeHtml(h.pkgTitle)} · ${escapeHtml(h.mode || "")}</span>
         <span class="mono">${h.correct}/${h.total} (${h.pct}%)</span>
       </div>`).join("");
     html += `
-      <div class="adminGateBackdrop" id="statsModalBackdrop">
-        <div class="adminGateModal mixModal" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
-          <div class="adminGateHead">
-            <h2 id="statsModalTitle">Statistik Belajar</h2>
-            <button type="button" class="adminGateClose" id="statsModalCloseBtn" aria-label="Tutup">${svgIcon("close")}</button>
+      <div class="kbdModalBackdrop" id="statsModalBackdrop">
+        <div class="kbdModal mixModal" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+          <div class="kbdModalHead">
+            <span id="statsModalTitle">${svgIcon("award")} Statistik Belajar</span>
+            <button type="button" class="kbdModalClose" id="statsModalCloseBtn" aria-label="Tutup">${svgIcon("close")}</button>
           </div>
-          <div class="statsSummary">Total dijawab: <strong class="mono">${st.totalAnswered}</strong> · Akurasi keseluruhan: <strong class="mono">${st.overallPct}%</strong></div>
-          <div class="sectionLabel">Akurasi per kategori</div>
+          <div class="statsKpiGrid">
+            <div class="statsKpiCard"><span class="statsKpiVal mono">${st.totalAnswered}</span><span class="statsKpiLbl">Total Dijawab</span></div>
+            <div class="statsKpiCard"><span class="statsKpiVal mono">${st.overallPct}%</span><span class="statsKpiLbl">Akurasi</span></div>
+          </div>
+          <div class="settingsGroupLabel">Akurasi per kategori</div>
           <div class="statsList">${catRows || "<p class='mpSub'>Belum ada data latihan.</p>"}</div>
-          <div class="sectionLabel">Riwayat ujian terakhir</div>
+          <div class="settingsGroupLabel">Riwayat ujian terakhir</div>
           <div class="statsList">${histRows || "<p class='mpSub'>Belum ada riwayat ujian.</p>"}</div>
         </div>
       </div>`;

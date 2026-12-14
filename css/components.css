@@ -739,15 +739,36 @@
 .aiChatInput:focus { outline: none; border-color: var(--accent); }
 .aiChatSendBtn { padding: 8px 14px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-size: 0.84rem; font-weight: 600; cursor: pointer; flex-shrink: 0; }
 .aiChatSendBtn:disabled { opacity: 0.55; cursor: not-allowed; }
-.mixModal { max-width: 520px; width: 92vw; max-height: 85vh; display: flex; flex-direction: column; }
-.mixPkgList { overflow-y: auto; max-height: 40vh; display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
-.mixPkgItem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
-.mixPkgItem .pkgMeta { margin-left: auto; font-size: 0.78rem; color: var(--muted); }
-.mixCfgRow { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: 0.88rem; }
-.mixCfgRow select { margin-left: 6px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
-.statsSummary { font-size: 0.92rem; margin: 8px 0 12px; }
-.statsList { overflow-y: auto; max-height: 24vh; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.statsCatHead, .statsHistRow { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; }
+.mixModal { max-width: 520px; width: 100%; max-height: 86vh; display: flex; flex-direction: column; }
+.mixModal .kbdModalHead > span { display: inline-flex; align-items: center; gap: 8px; }
+.mixModal .kbdModalClose { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.mixPkgList { overflow-y: auto; max-height: 42vh; display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; padding-right: 2px; }
+.mixPkgItem { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--card-soft); cursor: pointer; font-size: 0.86rem; line-height: 1.35; }
+.mixPkgItem:hover { border-color: var(--accent); }
+.mixPkgItem input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; margin: 0; }
+.mixPkgItem > span:nth-child(2) { flex: 1; min-width: 0; font-weight: 600; color: var(--text); }
+.mixPkgItem .pkgMeta { flex-shrink: 0; max-width: 36%; font-size: 0.72rem; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border-light); }
+.mixCfgRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+.mixCfgField { display: flex; flex-direction: column; gap: 4px; font-size: 0.76rem; font-weight: 700; color: var(--muted2); }
+.mixCfgField select { width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--card-soft); color: var(--text); font: inherit; font-size: 0.86rem; font-weight: 600; }
+.mixModal .adminGateActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.mixModal .adminGateActions .atBulkBtn { padding: 9px 16px; font-size: 0.82rem; }
+.mixModal .adminGateSubmitBtn { background: linear-gradient(135deg, var(--accent), var(--accent-strong)); border-color: transparent; color: #fff; }
+.mixModal .adminGateSubmitBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.statsKpiGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 6px; }
+.statsKpiCard { display: flex; flex-direction: column; align-items: center; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--card-soft); border: 1px solid var(--border-light); }
+.statsKpiVal { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
+.statsKpiLbl { font-size: 0.72rem; font-weight: 700; color: var(--muted2); }
+.statsList { overflow-y: auto; max-height: 22vh; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; padding-right: 2px; }
+.statsCatRow, .statsHistRow { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--card-soft); border: 1px solid var(--border-light); }
+.statsCatHead, .statsHistRow { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.84rem; }
+.statsCatRow .streakTrack { margin-top: 6px; }
+.statsHistTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 520px) {
+  .mixPkgItem { flex-wrap: wrap; }
+  .mixPkgItem .pkgMeta { max-width: 100%; margin-left: 27px; }
+  .mixModal .adminGateActions .atBulkBtn { flex: 1; text-align: center; }
+}
 .mpMissedList { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; text-align: left; }
 .mpMissedItem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); font-size: 0.88rem; }
 .mpMissedNum { font-weight: 700; color: var(--accent); }
