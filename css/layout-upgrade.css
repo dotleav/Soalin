@@ -252,22 +252,77 @@
   flex: 0.9;
 }
 .cbtFlagBtn.flagged {
-  border-color: var(--accent2, var(--accent));
-  background: var(--accent2-soft, var(--accent-soft));
-  color: var(--accent2, var(--accent));
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), var(--shadow-card);
+}
+body.light .cbtFlagBtn.flagged,
+body.lightv2 .cbtFlagBtn.flagged,
+body.sxf .cbtFlagBtn.flagged,
+body.doksli .cbtFlagBtn.flagged,
+body.koceng .cbtFlagBtn.flagged,
+body.capy .cbtFlagBtn.flagged {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+body.p5 .cbtArrow.cbtFlagBtn.flagged {
+  background: #ffce1b;
+  border-color: #ffffff;
+  color: #0a0a0d;
+  box-shadow: 3px 3px 0 #ff0022;
+}
+body.p5 .cbtArrow.cbtFlagBtn.flagged:hover:not(:disabled) {
+  background: #ffe055;
+  color: #0a0a0d;
 }
 .cbtNum.flagged {
-  box-shadow: inset 0 0 0 2px var(--accent2, var(--accent));
+  background: #f59e0b;
+  border-color: #fbbf24;
+  color: #1b1200;
+}
+.cbtNum.done.flagged {
+  background: var(--cbt-done);
+  border-color: #f59e0b;
+  color: #052e16;
+  box-shadow: 0 0 0 2px #f59e0b;
+}
+.cbtNum.current.flagged {
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 5px #f59e0b;
+}
+body.p5 .cbtNum.flagged {
+  background: #ffce1b;
+  border-color: #ffffff;
+  color: #0a0a0d;
+  box-shadow: 3px 3px 0 #ff0022;
+}
+body.p5 .cbtNum.done.flagged {
+  background: #22c55e;
+  border-color: #ffce1b;
+  color: #000000;
+  box-shadow: 0 0 0 2px #ffce1b, 3px 3px 0 #ff0022;
+}
+body.p5 .cbtNum.current.flagged {
+  background: #ff0022;
+  border-color: #ffce1b;
+  color: #ffffff;
+  box-shadow: 0 0 0 2.5px #ffce1b;
 }
 .cbtNum.flagged::after {
   content: "";
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 6px;
-  height: 6px;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: var(--accent2, var(--accent));
+  background: #f59e0b;
+  border: 2px solid var(--card);
+}
+body.p5 .cbtNum.flagged::after {
+  background: #ffce1b;
+  border-color: #0a0a0d;
 }
 .cbtNum {
   position: relative;
