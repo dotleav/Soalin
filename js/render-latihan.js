@@ -14,7 +14,7 @@ function renderHeaderZone() {
     `;
   } else if (quizMode === "tentamen" && tentamenState === "running") {
     const tentAnswered = tentamenAnswers.filter((a) => a !== null && a !== undefined && a !== "skipped").length;
-    const tentCorrect = tentamenAnswers.filter((a, i) => a && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
+    const tentCorrect = tentamenAnswers.filter((a, i) => a && a !== "skipped" && (tentamenQuestions[i]?.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(tentamenQuestions[i]) : true) : a === tentamenQuestions[i]?.answer)).length;
     trackerHtml = `
       <div class="tracker">
         <div class="count mono" id="trackerCount">${cbtActive() ? `${cbtAnsweredCount()}/${tentamenQuestions.length}` : `${tentAnswered}/${tentamenQuestions.length}`}</div>

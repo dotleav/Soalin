@@ -108,3 +108,58 @@ function getDisplayOptionEntries(q) {
     text,
   }));
 }
+
+function isAiGradedIsian(q) {
+  return !!(q && q.isIsian && q.aiGrade !== false && q.category !== "Flashcards");
+}
+
+function isIsianAnswerCorrect(q) {
+  if (!q || !q.isIsian) return false;
+  if (!isAiGradedIsian(q)) return true;
+  const v = typeof isianVerdictOf === "function" ? isianVerdictOf(q.id) : null;
+  return v ? v.verdict === "benar" : false;
+}
+
+function applyEssayAutoList(value, selStart, selEnd, opts = {}) {
+  const val = String(value || "");
+  if (typeof selStart !== "number" || typeof selEnd !== "number" || selStart !== selEnd) return null;
+  const before = val.slice(0, selStart);
+  const after = val.slice(selStart);
+  const lineStart = before.lastIndexOf("\n") + 1;
+  const line = before.slice(lineStart);
+
+  if (opts.onNewline) {
+    const emptyBullet = /^([ \t]*)•\s*$/.exec(line);
+    if (emptyBullet && /^[^\n]*$/.test(after.split("\n")[0])) {
+      return { value: val.slice(0, lineStart) + after, cursor: lineStart, handled: true };
+    }
+    const bulletLine = /^([ \t]*)• /.exec(line);
+    if (bulletLine) {
+      const ins = "\n" + bulletLine[1] + "• ";
+      return { value: before + ins + after, cursor: selStart + ins.length, handled: true };
+    }
+    return null;
+  }
+
+  const dashMatch = /^([ \t]*)- $/.exec(line);
+  if (dashMatch) {
+    const repl = dashMatch[1] + "• ";
+    return { value: val.slice(0, lineStart) + repl + after, cursor: lineStart + repl.length, handled: true };
+  }
+
+  if (opts.inputType === "insertLineBreak" && before.endsWith("\n")) {
+    const prevEnd = selStart - 1;
+    const prevStart = val.slice(0, prevEnd).lastIndexOf("\n") + 1;
+    const prevLine = val.slice(prevStart, prevEnd);
+    if (/^([ \t]*)•\s*$/.test(prevLine)) {
+      return { value: val.slice(0, prevStart) + after, cursor: prevStart, handled: true };
+    }
+    const prevBullet = /^([ \t]*)• /.exec(prevLine);
+    if (prevBullet) {
+      const ins = prevBullet[1] + "• ";
+      return { value: before + ins + after, cursor: selStart + ins.length, handled: true };
+    }
+  }
+
+  return null;
+}

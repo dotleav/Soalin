@@ -718,7 +718,7 @@ function getConfidenceSummary() {
     if (!conf) continue;
     const ans = tentamenAnswers[i];
     const q = tentamenQuestions[i];
-    const ok = typeof ans === "string" && ans !== "skipped" && (q?.isIsian ? true : ans === q?.answer);
+    const ok = typeof ans === "string" && ans !== "skipped" && (q?.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(q) : true) : ans === q?.answer);
     if (conf === "sure") {
       if (ok) sureRight++;
       else { sureWrong++; blindSpots.push(i); }

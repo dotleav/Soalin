@@ -102,10 +102,36 @@ function attachHandlers() {
     });
   });
   app.querySelectorAll("textarea.isianInput[data-qid]").forEach(ta => {
+    const autoResize = () => {
+      ta.style.height = "auto";
+      ta.style.height = Math.min(220, Math.max(64, ta.scrollHeight)) + "px";
+    };
     ta.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.shiftKey) return;
-      e.preventDefault();
-      onIsianSubmit(ta.dataset.qid, ta.value);
+      if (e.key !== "Enter") return;
+      if (!e.shiftKey) {
+        e.preventDefault();
+        onIsianSubmit(ta.dataset.qid, ta.value);
+        return;
+      }
+      if (typeof applyEssayAutoList === "function") {
+        const res = applyEssayAutoList(ta.value, ta.selectionStart, ta.selectionEnd, { onNewline: true });
+        if (res && res.handled) {
+          e.preventDefault();
+          ta.value = res.value;
+          ta.selectionStart = ta.selectionEnd = res.cursor;
+          autoResize();
+        }
+      }
+    });
+    ta.addEventListener("input", (e) => {
+      if (typeof applyEssayAutoList === "function") {
+        const res = applyEssayAutoList(ta.value, ta.selectionStart, ta.selectionEnd, { inputType: e.inputType });
+        if (res) {
+          ta.value = res.value;
+          ta.selectionStart = ta.selectionEnd = res.cursor;
+        }
+      }
+      autoResize();
     });
   });
 

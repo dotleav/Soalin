@@ -355,7 +355,7 @@ async function convertDocx(buf) {
         isian.push({
           id: `QI${origNo || startingQNumber + isian.length + 1}`, category: "Soal Isian", question: questionText,
           questionImages: images(1), options: {}, answer: jawabanText || "", explanation: "", explanationImages: [],
-          isBroken: false, isIsian: true,
+          isBroken: false, isIsian: true, aiGrade: true,
         });
       }
     }

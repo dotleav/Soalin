@@ -162,7 +162,7 @@ function renderTentamenResults() {
     if (typeof a !== "string" || a === "skipped") return false;
     const q = tentamenQuestions[i];
     // Soal isian self-graded: jawaban apa pun yang terisi dihitung benar (sama seperti Mode Latihan).
-    return q?.isIsian ? true : a === q?.answer;
+    return q?.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(q) : true) : a === q?.answer;
   }).length;
   const skipped = tentamenAnswers.filter(a => a === "skipped").length;
   const wrong = total - correct - skipped;
@@ -252,7 +252,7 @@ function tentamenIsCorrect(i) {
   const q = tentamenQuestions[i];
   const a = tentamenAnswers[i];
   if (!q || typeof a !== "string" || a === "skipped") return false;
-  return q.isIsian ? true : a === q.answer;
+  return q.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(q) : true) : a === q.answer;
 }
 function tentamenReviewAllowed() {
   if (tentamenState !== "running") return false;

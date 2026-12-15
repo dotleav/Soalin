@@ -253,19 +253,36 @@ function cbtScrollToCard() {
 }
 
 // ── Submit: hanya muncul setelah soal terakhir terjawab (atau waktu habis) ──
-function handleCbtSubmit() {
-  if (!cbtActive() || tentamenState !== "running" || !cbtCanSubmit()) return;
+let cbtSubmitting = false;
+async function handleCbtSubmit() {
+  if (!cbtActive() || tentamenState !== "running" || !cbtCanSubmit() || cbtSubmitting) return;
   const kosong = tentamenAnswers.filter((a, i) => !cbtIsAnswered(i)).length;
   if (!cbtExpired && kosong > 0 && !window.confirm(`Masih ada ${kosong} soal yang belum dijawab. Kirim sekarang?`)) return;
   // Soal yang tidak terjawab dicatat "skipped" supaya tampil sebagai kosong, bukan salah.
   tentamenAnswers = tentamenAnswers.map((a, i) => (cbtIsAnswered(i) ? a : "skipped"));
+  const aiIsianJobs = [];
+  if (typeof gradeIsian === "function" && typeof setIsianVerdict === "function") {
+    tentamenQuestions.forEach((q, i) => {
+      const a = tentamenAnswers[i];
+      const useAi = typeof isAiGradedIsian === "function" ? isAiGradedIsian(q) : !!(q && q.aiGrade);
+      if (useAi && typeof a === "string" && a !== "skipped" && a.trim()) {
+        aiIsianJobs.push(gradeIsian(q, a.trim()).then((v) => setIsianVerdict(q.id, v)));
+      }
+    });
+  }
+  if (aiIsianJobs.length) {
+    cbtSubmitting = true;
+    const btn = document.getElementById("cbtSubmitBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "Menilai jawaban essay…"; }
+    try { await Promise.allSettled(aiIsianJobs); } finally { cbtSubmitting = false; }
+  }
   lastExamElapsedSec = tentamenStartedAt ? Math.max(1, Math.round((Date.now() - tentamenStartedAt) / 1000)) : 0;
   tentamenState = "finished";
   stopTentamenTimerLoop();
   const cbtAnsweredN = tentamenAnswers.filter(a => typeof a === "string" && a !== "skipped").length;
   if (typeof recordStudyAnswer === "function" && cbtAnsweredN > 0) recordStudyAnswer(cbtAnsweredN);
   if (typeof recordTentamenScore === "function" && tentamenQuestions.length) {
-    const cbtCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
+    const cbtCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(tentamenQuestions[i]) : true) : a === tentamenQuestions[i]?.answer)).length;
     const cbtPct = Math.round((cbtCorrect / tentamenQuestions.length) * 100);
     recordTentamenScore(cbtPct, cbtCorrect, tentamenQuestions.length, "CBT", lastExamElapsedSec);
   }
@@ -288,7 +305,29 @@ document.addEventListener("input", (e) => {
   const t = e.target;
   if (!t) return;
   if (t.id === "cbtTimeRange" || t.id === "cbtTimeNum") cbtSetTimeFromInput(t);
-  else if (t.classList && t.classList.contains("cbtIsianInput")) handleCbtIsianInput(t.value);
+  else if (t.classList && t.classList.contains("cbtIsianInput")) {
+    if (typeof applyEssayAutoList === "function") {
+      const res = applyEssayAutoList(t.value, t.selectionStart, t.selectionEnd, { inputType: e.inputType });
+      if (res) {
+        t.value = res.value;
+        t.selectionStart = t.selectionEnd = res.cursor;
+      }
+    }
+    handleCbtIsianInput(t.value);
+  }
+});
+document.addEventListener("keydown", (e) => {
+  const t = e.target;
+  if (!t || !t.classList || !t.classList.contains("cbtIsianInput")) return;
+  if (e.key === "Enter" && typeof applyEssayAutoList === "function") {
+    const res = applyEssayAutoList(t.value, t.selectionStart, t.selectionEnd, { onNewline: true });
+    if (res && res.handled) {
+      e.preventDefault();
+      t.value = res.value;
+      t.selectionStart = t.selectionEnd = res.cursor;
+      handleCbtIsianInput(t.value);
+    }
+  }
 });
 
 // ── Tile mode (stiker): dipakai pemilih Other Modes dan pemilih host Multiplayer ──

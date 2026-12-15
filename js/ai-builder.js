@@ -224,14 +224,14 @@ Format JSON: {"isian":[{"soal":"","jawaban":"","gambarSoal":[]}]}
 MATERI:
 ${chunk}`;
 
-const ISIAN_RULES = `Tentukan verdict:
-- "benar": inti jawaban sama dengan kunci. Sinonim, parafrase, singkatan, atau definisi yang setara tetap benar. Jangan disalahkan hanya karena kata-katanya berbeda.
-- "hampir": topiknya sama, tetapi tingkat terminologinya berbeda. Misalnya peserta menulis contoh spesifik (nama obat) untuk kunci berupa terminologi payung (kelas obat), atau sebaliknya, dan keduanya masih satu keluarga konsep.
-- "salah": topik atau konsepnya berbeda, walaupun mirip dalam kata.
+const ISIAN_RULES = `Tentukan verdict berdasarkan MAKNA INTI, bukan kemiripan teks literal:
+- "benar": inti makna jawaban sama atau setara dengan kunci jawaban. Parafrase, perbedaan susunan kalimat, penggunaan sinonim/singkatan baku, atau format daftar/poin tetap "benar" selama poin intinya sama. JANGAN menyalahkan atau menurunkan ke "hampir" hanya karena kata-katanya berbeda.
+- "hampir": arah/topiknya sudah benar, tetapi kurang lengkap (baru sebagian poin kunci terjawab) atau tingkat terminologinya berbeda (misal menyebut contoh spesifik untuk kunci berupa kelas/payung, atau sebaliknya).
+- "salah": inti konsep atau maknanya keliru/berbeda dari kunci, meski ada kata yang mirip.
 Contoh:
 - Kunci "Visum et Repertum Psikiatrikum", jawaban "Visum et Repertum" → salah (dua hal berbeda).
 - Kunci "Obat antikoagulan", jawaban "Rivaroxaban" → hampir (spesifik vs payung).
-- Kunci "Obat antikoagulan", jawaban "Antikoagulan" → benar (definisi dan terminologi sama).
+- Kunci "Menurunkan tekanan darah melalui penghambatan ACE", jawaban "- Menghambat enzim ACE\n- Tekanan darah turun" → benar (inti sama meski beda kata & format list).
 Balas: {"verdict":"benar"|"hampir"|"salah","alasan":"satu kalimat singkat"}`;
 
 // ── Normalisasi hasil AI ─────────────────────────────────────────────────
@@ -667,7 +667,7 @@ async function deleteUpload(id) {
 // ── Penilaian isian oleh AI ──────────────────────────────────────────────
 async function gradeIsian(q, answer) {
   const user = `Soal: ${q.question}\nKunci jawaban: ${q.answer}\nJawaban peserta: ${answer}\n\n${ISIAN_RULES}`;
-  const j = aiJson(await aiCall(`Kamu penilai jawaban isian ujian kedokteran yang ketat. Jangan menyetujui jawaban hanya karena terdengar meyakinkan. ${AI_SYS_JSON}`, user, 300));
+  const j = aiJson(await aiCall(`Kamu penilai jawaban essay/isian ujian kedokteran yang adil dan fokus pada substansi. Nilai kesamaan makna inti, bukan kesamaan kata per kata; terima parafrase atau format poin selama konsep intinya tepat, namun jangan meluluskan jawaban yang konsepnya keliru. ${AI_SYS_JSON}`, user, 350));
   const verdict = String(j.verdict || "").toLowerCase();
   if (!["benar", "hampir", "salah"].includes(verdict)) throw new Error("Penilaian AI tidak valid.");
   return { verdict, alasan: String(j.alasan || "").trim() };
@@ -684,7 +684,8 @@ const ISIAN_TAG = { benar: ["ok", "check", "Benar"], hampir: ["warn", "warning",
 // Label hasil kartu isian. Isian tanpa AI (flashcards) tetap "Benar" seperti sebelumnya.
 function isianVerdictTag(q) {
   const v = isianVerdictOf(q.id);
-  if (!v) return q.aiGrade ? "" : `<span class="icon ok">${svgIcon("check")}</span> <span class="isianCorrectLabel">Benar</span>`;
+  const ai = typeof isAiGradedIsian === "function" ? isAiGradedIsian(q) : !!(q && q.aiGrade);
+  if (!v) return ai ? "" : `<span class="icon ok">${svgIcon("check")}</span> <span class="isianCorrectLabel">Benar</span>`;
   const [cls, icon, label] = ISIAN_TAG[v.verdict] || ISIAN_TAG.salah;
   return `<span class="icon ${cls}">${svgIcon(icon)}</span> <span class="isianCorrectLabel">${label}</span>${v.alasan ? ` <span class="isianWhy">${escapeHtml(v.alasan)}</span>` : ""}`;
 }

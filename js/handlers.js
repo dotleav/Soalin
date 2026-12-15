@@ -124,7 +124,9 @@ function handleAnswerIsian(qId, text) {
   biasaAnswersMap[qId] = trimmed;
   saveBiasa();
   if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
-  playSound(true);
+  const q = tentamenQuestions[currentIdx];
+  const isOk = typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(q) : true;
+  playSound(isOk);
   render();
 }
 
@@ -288,7 +290,7 @@ function advanceOrFinish() {
     tentamenState = "finished";
     stopTentamenTimerLoop();
     if (typeof recordTentamenScore === "function" && tentamenQuestions.length) {
-      const finCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian || a === tentamenQuestions[i]?.answer)).length;
+      const finCorrect = tentamenAnswers.filter((a, i) => typeof a === "string" && a !== "skipped" && (tentamenQuestions[i]?.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(tentamenQuestions[i]) : true) : a === tentamenQuestions[i]?.answer)).length;
       const finPct = Math.round((finCorrect / tentamenQuestions.length) * 100);
       const modeLbl = (DIFFICULTY_CONFIG[tentamenDifficulty] && DIFFICULTY_CONFIG[tentamenDifficulty].label) || tentamenDifficulty;
       recordTentamenScore(finPct, finCorrect, tentamenQuestions.length, modeLbl, lastExamElapsedSec);
@@ -336,7 +338,8 @@ function onOptionClick(qid, letter, btnEl) {
 async function onIsianSubmit(qid, text) {
   const q = allQuestions.find((x) => x.id === qid);
   if (!(text || "").trim() || isianBusyIds.has(qid)) return;
-  if (q && q.aiGrade) {
+  const useAi = typeof isAiGradedIsian === "function" ? isAiGradedIsian(q) : !!(q && q.aiGrade);
+  if (useAi) {
     isianBusyIds.add(qid); render();
     let v = null;
     try { v = await gradeIsian(q, text.trim()); }
