@@ -458,15 +458,20 @@ document.addEventListener("keydown", (e) => {
 
 // ── Boot ───────────────────────────────────────────────────────────────────
 async function boot() {
-  await Promise.all([loadManifest(), loadCustom()]);
+  try {
+    await Promise.all([loadManifest(), loadCustom()]);
 
-  let savedId;
-  try { savedId = localStorage.getItem(ACTIVE_PKG_KEY); } catch { savedId = null; }
-  const saved = isCustomId(savedId) ? customPkg(customRec(savedId.slice(CUSTOM_PREFIX.length))) : packageManifest.find((p) => p.id === savedId);
-  if (saved) {
-    await selectPackage(saved);
-  } else {
-    pickerOpen = true; // belum pilih paket (atau bank belum termuat) — tampilkan pemilih
+    let savedId;
+    try { savedId = localStorage.getItem(ACTIVE_PKG_KEY); } catch { savedId = null; }
+    const saved = isCustomId(savedId) ? customPkg(customRec(savedId.slice(CUSTOM_PREFIX.length))) : packageManifest.find((p) => p.id === savedId);
+    if (saved) {
+      await selectPackage(saved);
+    } else {
+      pickerOpen = true; // belum pilih paket (atau bank belum termuat) — tampilkan pemilih
+    }
+  } catch (err) {
+    console.error("[boot]", err);
+    pickerOpen = true;
   }
 
   render();

@@ -79,3 +79,25 @@ test("js/convert.js parsePart3 menyertakan aiGrade: true untuk soal Bagian 3", (
   const convertSrc = fs.readFileSync(path.join(__dirname, "..", "js", "convert.js"), "utf8");
   assert.match(convertSrc, /isBroken:\s*false,\s*isIsian:\s*true,\s*aiGrade:\s*true/);
 });
+
+test("renderIsianCard tidak melempar ReferenceError (cardId) saat merender soal isian belum dijawab", () => {
+  const cardsSrc = fs.readFileSync(path.join(__dirname, "..", "js", "render-cards.js"), "utf8");
+  const ctx = {
+    escapeAttr: (v) => String(v ?? ""),
+    escapeHtml: (v) => String(v ?? ""),
+    svgIcon: () => "",
+    isianBusyIds: new Set(),
+    qBookmarkBtnHtml: () => "",
+    cardImageHtml: () => "",
+    srsBarHtml: () => "",
+    qNoteBoxHtml: () => "",
+    isianVerdictTag: () => "",
+    cbtActive: () => false,
+    String,
+    Set,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(cardsSrc, ctx);
+  const html = ctx.renderIsianCard({ id: "QI1", question: "Apa fungsi ACE?", answer: "Mengubah angiotensin I", isIsian: true }, 1, undefined);
+  assert.match(html, /data-qid="QI1"/);
+});

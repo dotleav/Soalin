@@ -73,6 +73,7 @@ function qNoteBoxHtml(qId) {
 //   "skipped"          → dilewati (waktu habis di Tentamen; tidak pernah terjadi di Latihan)
 //   string lain        → jawaban yang dikirim user (self-graded, selalu dianggap benar)
 function renderIsianCard(q, qNum, answeredValue) {
+  const cardId = q.id || `__q_${qNum}`;
   const isSkipped = answeredValue === "skipped";
   const isAnswered = !isSkipped && answeredValue !== undefined && answeredValue !== null && answeredValue !== "";
 
