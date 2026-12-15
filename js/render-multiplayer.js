@@ -93,7 +93,7 @@ function renderMpRoom() {
   // Kode room hanya untuk host (dibagikan ke pemain). Pemain tidak melihat kode saat mengerjakan.
   const title = mpRoom.meta.title ? ` · ${escapeHtml(mpRoom.meta.title)}` : "";
   const who = mpIsHost
-    ? `${svgIcon("crown")} Host · kode <span class="mpCode mono">${mpRoomCode}</span>`
+    ? `${svgIcon("crown")} Host · kode <span class="mpCode mono">${mpRoomCode}</span> <button type="button" class="mpCopyBtn" data-mp-copy="${escapeAttr(mpRoomCode)}" aria-label="Salin kode room">Salin</button>`
     : escapeHtml(mpRoom.players?.[mpUid]?.name || "");
   // Tombol keluar/tutup ada di header, jauh dari navigasi soal di bawah.
   const header = `

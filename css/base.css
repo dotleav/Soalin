@@ -13,6 +13,7 @@
     font-display: swap;
   }
   :root {
+    color-scheme: dark;
     /* ── Base palette: deep indigo-night instead of flat near-black ── */
     --bg: #150f2b;
     --bg-alt: #0d0920;
@@ -44,6 +45,8 @@
     --tint-correct-text: #a4f4d4;
     --tint-wrong-text: #ffc3c0;
 
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --shadow-card: 0 4px 0 rgba(10, 6, 26, 0.55);
     --radius-lg: 20px;
     --radius-md: 14px;
@@ -52,6 +55,7 @@
 
   /* ── Mode Terang — semua komponen dipakai lewat var(...), jadi cukup timpa token-nya di sini ── */
   body.light {
+    color-scheme: light;
     --bg: #fbf7ff;
     --bg-alt: #f4eefc;
     --card: #ffffff;
@@ -90,6 +94,7 @@
 
   /* Mode Koceng — krem hangat + oranye, stiker meme kucing random (images/theme/koceng) */
   body.koceng {
+    color-scheme: light;
     --bg: #fff4e0; --bg-alt: #ffe9c7;
     --card: #fffdf8; --card-soft: #fff6e6;
     --border: #f0d3a3; --border-light: #f6e3c0;
@@ -110,6 +115,7 @@
 
   /* Mode Capy Masbro — hijau sage + cokelat tanah, stiker capybara random (images/theme/capy) */
   body.capy {
+    color-scheme: light;
     --bg: #eef2e3; --bg-alt: #e0e8cf;
     --card: #fbfcf6; --card-soft: #f2f6e8;
     --border: #cbd8b0; --border-light: #dce6c7;
@@ -126,4 +132,35 @@
       radial-gradient(600px 320px at 12% -8%, #a8743a1c, transparent 60%),
       radial-gradient(560px 340px at 110% 12%, #5f9a5a1c, transparent 55%),
       var(--bg);
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+  button, input, select, textarea, [role="button"] {
+    touch-action: manipulation;
+  }
+  button, [role="button"], .pillBtn, .typeFilterChip, .cbtNum, .modeTile {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  @media (pointer: coarse) {
+    input, textarea, select {
+      font-size: 16px;
+    }
+  }
+  body.modalOpen {
+    overflow: hidden;
+  }
+  body.p5 { color-scheme: dark; }
+  body.sxf, body.doksli { color-scheme: light; }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+    transition: transform 120ms var(--ease-out);
   }

@@ -30,6 +30,9 @@ function playSwordStab(swordEl, initialBtn) {
     swordEl._launchRaf = null;
   }
 
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
   // Tunggu 1 animation frame agar DOM hasil render() + ekspansi penjelasan selesai di-layout
   swordEl._launchRaf = requestAnimationFrame(() => {
     swordEl._launchRaf = null;
@@ -68,15 +71,18 @@ function playSwordStab(swordEl, initialBtn) {
     const startOffsetX = -Math.cos(rad) * dist;
     const startOffsetY = -Math.sin(rad) * dist;
     const rotateDeg = travelDeg - 90;
-    const TOTAL_DURATION = 1350;
+    const TOTAL_DURATION = 1150;
+    const exitX = startOffsetX * 0.22;
+    const exitY = startOffsetY * 0.22;
 
     const keyframes = [
-      { opacity: 0, transform: `translate(${startOffsetX}px, ${startOffsetY}px) rotate(${rotateDeg}deg) scale(0.68)`, offset: 0, easing: "cubic-bezier(0.12, 0.9, 0.25, 1)" },
-      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1.16)`, offset: 0.14, easing: "ease-out" },
-      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg - 2.5}deg) scale(0.96)`, offset: 0.20, easing: "ease-out" },
+      { opacity: 0.25, transform: `translate(${startOffsetX}px, ${startOffsetY}px) rotate(${rotateDeg}deg) scale(0.92)`, offset: 0, easing: "cubic-bezier(0.08, 0.96, 0.2, 1)" },
+      { opacity: 1, transform: `translate(4px, 4px) rotate(${rotateDeg}deg) scale(1.18)`, offset: 0.10, easing: "ease-out" },
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg - 3.5}deg) scale(0.95)`, offset: 0.16, easing: "ease-out" },
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg + 1.5}deg) scale(1.02)`, offset: 0.21, easing: "ease-out" },
       { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.26, easing: "linear" },
-      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.78, easing: "ease-in" },
-      { opacity: 0, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(0.95)`, offset: 1 }
+      { opacity: 1, transform: `translate(0px, 0px) rotate(${rotateDeg}deg) scale(1)`, offset: 0.78, easing: "cubic-bezier(0.55, 0, 1, 0.45)" },
+      { opacity: 0, transform: `translate(${exitX}px, ${exitY}px) rotate(${rotateDeg}deg) scale(0.88)`, offset: 1 }
     ];
 
     try {
@@ -100,7 +106,7 @@ function playSwordStab(swordEl, initialBtn) {
       };
     } catch (e) {}
 
-    playSwordFlash(pt0.x, pt0.y, TOTAL_DURATION * 0.14);
+    playSwordFlash(pt0.x, pt0.y, TOTAL_DURATION * 0.10);
   });
 }
 
@@ -121,7 +127,7 @@ function playSwordFlash(x, y, delayMs) {
   ];
   try {
     flashEl._flashAnim = flashEl.animate(flashKeyframes, {
-      duration: 420,
+      duration: 340,
       delay: Math.max(0, delayMs),
       easing: "ease-out",
       fill: "forwards",
@@ -235,6 +241,15 @@ function syncThemeClass() {
   document.body.classList.toggle("darkv2", theme === "darkv2");
   document.body.classList.toggle("lightv2", theme === "lightv2");
   document.body.dataset.textSize = textSize;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    const map = {
+      light: "#fbf7ff", lightv2: "#fbf7ef", darkv2: "#161b24",
+      p5: "#0a0a0a", sxf: "#fff5f8", doksli: "#f7f3eb",
+      koceng: "#fff4e0", capy: "#eef2e3"
+    };
+    metaTheme.setAttribute("content", map[theme] || "#150f2b");
+  }
 }
 
 // ── P5 Mode: Ransom/cutout letter effect ──────────────────────────────────

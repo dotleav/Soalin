@@ -124,7 +124,7 @@ body .modeTile[data-diff="cbt"].active .modeCaption { color: var(--text); }
   border: 1.5px solid var(--border); border-radius: var(--radius-md);
   padding: 12px; font: inherit; line-height: 1.5;
 }
-.cbtIsianInput:focus { outline: none; border-color: var(--cbt, var(--accent)); }
+.cbtIsianInput:focus { border-color: var(--cbt, var(--accent)); }
 .cbtIsianInput:disabled { opacity: 0.6; }
 
 /* ── Tema Persona 5: kotak tajam, skew, putih-merah ── */

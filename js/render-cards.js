@@ -64,7 +64,7 @@ function qNoteBoxHtml(qId) {
     </div>`;
   }
   if (!note.trim()) return "";
-  return `<div class="qNotePreview" data-note-qid="${escapeAttr(qId)}" title="Ketuk untuk edit catatan"><strong>${svgIcon("pen")} Catatan:</strong> ${escapeHtml(note)}</div>`;
+  return `<div class="qNotePreview" role="button" tabindex="0" data-note-qid="${escapeAttr(qId)}" title="Ketuk untuk edit catatan"><strong>${svgIcon("pen")} Catatan:</strong> ${escapeHtml(note)}</div>`;
 }
 
 // ── Render: kartu soal isian (textarea → submit → reveal kunci) ──────────
@@ -134,7 +134,7 @@ function zoomIconSvg() {
   return `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.6 15.6 20.5 20.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`;
 }
 function optionImageHtml(src) {
-  return `<span class="optImgWrap"><img class="optImg" src="${escapeAttr(src)}" alt="gambar opsi" loading="lazy"><span class="optZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar" aria-label="Perbesar gambar">${zoomIconSvg()}</span></span>`;
+  return `<span class="optImgWrap"><img class="optImg" src="${escapeAttr(src)}" alt="gambar opsi" loading="lazy"><span class="optZoom" role="button" tabindex="0" data-zoom-src="${escapeAttr(src)}" title="Perbesar" aria-label="Perbesar gambar">${zoomIconSvg()}</span></span>`;
 }
 function cardImageHtml(src, cls, alt) {
   return `<span class="cardImgWrap"><img class="${cls}" src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy"><button type="button" class="optZoom cardImgZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar gambar" aria-label="Perbesar gambar">${zoomIconSvg()}</button></span>`;
@@ -288,16 +288,18 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     const expHtml = (showState && oExp[letter]) ? `<span class="optExp">${expTag}${escapeHtml(oExp[letter])}</span>` : "";
 
     return `
-      <button class="${cls}${locked}" data-qid="${escapeAttr(cardId)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
-        <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : displayLetter}</span>
-        <span class="optBody">
-          ${imgSrc ? optionImageHtml(imgSrc) : ""}
-          ${text ? `<span class="optText">${escapeHtml(text)}</span>` : ""}
-          ${expHtml}
-        </span>
-        ${icon}
-        ${canStrike ? `<span role="button" tabindex="0" class="optStrikeBtn" data-strike-qid="${escapeAttr(cardId)}" data-strike-letter="${escapeAttr(letter)}" title="${struck ? "Batal coret opsi" : "Coret opsi (eliminasi)"}" aria-label="${struck ? "Batal coret opsi" : "Coret opsi"} ${escapeAttr(letter)}">×</span>` : ""}
-      </button>
+      <div class="optRow${struck ? " eliminated" : ""}">
+        <button type="button" class="${cls}${locked}" data-qid="${escapeAttr(cardId)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
+          <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : displayLetter}</span>
+          <span class="optBody">
+            ${imgSrc ? optionImageHtml(imgSrc) : ""}
+            ${text ? `<span class="optText">${escapeHtml(text)}</span>` : ""}
+            ${expHtml}
+          </span>
+          ${icon}
+        </button>
+        ${canStrike ? `<button type="button" class="optStrikeBtn" data-strike-qid="${escapeAttr(cardId)}" data-strike-letter="${escapeAttr(letter)}" title="${struck ? "Batal coret opsi" : "Coret opsi (eliminasi)"}" aria-label="${struck ? "Batal coret opsi" : "Coret opsi"} ${escapeAttr(letter)}" aria-pressed="${struck}">×</button>` : ""}
+      </div>
     `;
   }).join("");
 
@@ -305,13 +307,15 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     ? `<div class="skipNote">${svgIcon("skip")} Soal ini dilewati${cbtActive() ? " (belum dijawab)" : " (waktu habis)"}</div>`
     : "";
 
-  // Card Gambar Penjelasan: teks opsional, utamanya gambar. Tidak tampil kalau kosong.
-  const hasGambarPenj = !!q.explanation || (q.explanationImages || []).length > 0;
+  // Card Penjelasan: tag & kolom Gambar Penjelasan hanya tampil kalau ada gambar penjelasan.
+  const expImgs = q.explanationImages || [];
+  const hasExpImgs = expImgs.length > 0;
+  const hasGambarPenj = !!q.explanation || hasExpImgs;
   const explanationHtml = (showState && hasGambarPenj) ? `
     <div class="explanation">
-      <div class="tag">${svgIcon("image")} Gambar Penjelasan</div>
+      ${hasExpImgs ? `<div class="tag">${svgIcon("image")} Gambar Penjelasan</div>` : ""}
       ${q.explanation ? `<p>${escapeHtml(q.explanation)}</p>` : ""}
-      ${(q.explanationImages || []).map(src => cardImageHtml(src, "exImg", "gambar penjelasan")).join("")}
+      ${expImgs.map(src => cardImageHtml(src, "exImg", "gambar penjelasan")).join("")}
     </div>
   ` : "";
 

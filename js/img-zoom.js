@@ -18,6 +18,7 @@
     layer = img = drag = null;
     document.body.classList.remove("imgZoomOpen");
     document.removeEventListener("keydown", onKey, true);
+    if (typeof releaseModalFocus === "function") releaseModalFocus();
   }
 
   function openZoom(src) {
@@ -95,7 +96,17 @@
     document.body.appendChild(layer);
     document.body.classList.add("imgZoomOpen");
     document.addEventListener("keydown", onKey, true);
+    if (typeof trapModalFocus === "function") trapModalFocus(layer, layer.querySelector(".imgZoomClose"));
   }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const z = e.target.closest && e.target.closest(".optZoom");
+    if (!z || !z.dataset.zoomSrc) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openZoom(z.dataset.zoomSrc);
+  }, true);
 
   document.addEventListener("click", (e) => {
     const z = e.target.closest && e.target.closest(".optZoom");

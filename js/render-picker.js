@@ -24,7 +24,7 @@ function renderSettingsCard() {
   const optShuf = typeof optShuffleOn !== "undefined" && optShuffleOn;
   const dailyTgt = typeof getStudyStreak === "function" ? getStudyStreak().target : 20;
   return `
-    <div class="settingsCard">
+    <div class="settingsCard" id="settingsCard">
       <div class="sectionLabel">${svgIcon("settings")} Pengaturan</div>
 
       <div class="settingsGroupLabel">Tampilan</div>
@@ -100,7 +100,6 @@ function renderSettingsCard() {
         <div class="settingsRow">
           <div class="settingsRowText">
             <span class="settingsRowTitle">${svgIcon("shuffle")} Acak Urutan Opsi (A–E)</span>
-            <span class="settingsRowDesc">Acak posisi pilihan jawaban tiap soal</span>
           </div>
           <button type="button" role="switch" aria-checked="${optShuf}" class="settingsSwitch${optShuf ? " active" : ""}" id="settingsOptShuffleBtn" aria-label="Acak urutan opsi A sampai E"><span class="settingsSwitchThumb"></span></button>
         </div>
@@ -111,14 +110,13 @@ function renderSettingsCard() {
         <div class="settingsRow">
           <div class="settingsRowText">
             <span class="settingsRowTitle">${svgIcon("key")} Admin mode</span>
-            <span class="settingsRowDesc">${adminOn ? "Aktif — menampilkan paket khusus" : "Nonaktif"}</span>
+            <span class="settingsRowDesc">${adminOn ? "Active" : "Deactive"}</span>
           </div>
           <button type="button" role="switch" aria-checked="${adminOn}" class="settingsSwitch${adminOn ? " active" : ""}" id="adminModeToggleBtn" aria-label="Admin mode"><span class="settingsSwitchThumb"></span></button>
         </div>
         <div class="settingsRow settingsRow-col">
           <div class="settingsRowText">
             <span class="settingsRowTitle">${svgIcon("folder")} Cadangkan Data</span>
-            <span class="settingsRowDesc">Simpan atau pulihkan progres &amp; kuis lokal</span>
           </div>
           <div class="backupRow">
             <button type="button" class="backupBtn" id="exportBackupBtn">Export Backup</button>
@@ -275,6 +273,7 @@ function renderPickerScreen() {
       <div class="pickerHeader">
         <h1 class="brandH1">Soalin<span class="brandMark">${svgIcon("brand")}</span></h1>
         <p class="pickerSub">${packageManifest.length ? "Belajar? Kau?" : "Upload file .docx untuk dijadikan kuis."}</p>
+        <button type="button" class="pickerSettingsJump" id="pickerSettingsJump">${svgIcon("settings")} Pengaturan</button>
       </div>
       <div class="pickerQuickRow">
         ${(activePackage && allQuestions.length) ? `
@@ -377,7 +376,6 @@ function renderPickerScreen() {
             <span id="adminGateTitle">${svgIcon("key")} Admin mode</span>
             <button type="button" class="kbdModalClose" id="adminGateCloseBtn" aria-label="Tutup">&times;</button>
           </div>
-          <p class="adminGateDesc">Masukkan password untuk melihat paket soal premium.</p>
           <input id="adminGateInput" class="adminGateInput" type="password" placeholder="Masukkan password\u2026" autocomplete="current-password" />
           <div class="adminGateErr" id="adminGateErr"></div>
           <div class="adminGateActions">
@@ -619,9 +617,13 @@ function attachPickerHandlers() {
 
   const mixedCbtBtn = document.getElementById("mixedCbtBtn");
   if (mixedCbtBtn) mixedCbtBtn.addEventListener("click", () => { mixedCbtOpen = true; render(); });
-  const closeMixedCbt = () => { mixedCbtOpen = false; render(); };
+  const closeMixedCbt = () => { mixedCbtOpen = false; render(); if (typeof releaseModalFocus === "function") releaseModalFocus(); };
   const mixedCbtBackdrop = document.getElementById("mixedCbtBackdrop");
-  if (mixedCbtBackdrop) mixedCbtBackdrop.addEventListener("click", (e) => { if (e.target === mixedCbtBackdrop) closeMixedCbt(); });
+  if (mixedCbtBackdrop) {
+    mixedCbtBackdrop.addEventListener("click", (e) => { if (e.target === mixedCbtBackdrop) closeMixedCbt(); });
+    const dlg = mixedCbtBackdrop.querySelector(".kbdModal");
+    if (dlg && typeof trapModalFocus === "function") trapModalFocus(dlg, document.getElementById("mixedCbtCloseBtn"));
+  }
   const mixedCbtCloseBtn = document.getElementById("mixedCbtCloseBtn");
   if (mixedCbtCloseBtn) mixedCbtCloseBtn.addEventListener("click", closeMixedCbt);
   const mixedCbtCancelBtn = document.getElementById("mixedCbtCancelBtn");
@@ -686,19 +688,29 @@ function attachPickerHandlers() {
     btn.addEventListener("click", () => downloadQuizCsvById(btn.dataset.dlCsv));
   });
 
+  const pickerSettingsJump = document.getElementById("pickerSettingsJump");
+  if (pickerSettingsJump) pickerSettingsJump.addEventListener("click", () => { const sc = document.getElementById("settingsCard"); if (sc) sc.scrollIntoView({ behavior: "smooth", block: "start" }); });
   const statsModalBtn = document.getElementById("statsModalBtn");
   if (statsModalBtn) statsModalBtn.addEventListener("click", () => { statsModalOpen = true; render(); });
-  const closeStats = () => { statsModalOpen = false; render(); };
+  const closeStats = () => { statsModalOpen = false; render(); if (typeof releaseModalFocus === "function") releaseModalFocus(); };
   const statsBackdrop = document.getElementById("statsModalBackdrop");
-  if (statsBackdrop) statsBackdrop.addEventListener("click", (e) => { if (e.target === statsBackdrop) closeStats(); });
+  if (statsBackdrop) {
+    statsBackdrop.addEventListener("click", (e) => { if (e.target === statsBackdrop) closeStats(); });
+    const dlg = statsBackdrop.querySelector(".kbdModal");
+    if (dlg && typeof trapModalFocus === "function") trapModalFocus(dlg, document.getElementById("statsModalCloseBtn"));
+  }
   const statsCloseBtn = document.getElementById("statsModalCloseBtn");
   if (statsCloseBtn) statsCloseBtn.addEventListener("click", closeStats);
 
   const adminBackdrop = document.getElementById("adminGateBackdrop");
-  const closeAdminGate = () => { adminGateOpen = false; render(); };
-  if (adminBackdrop) adminBackdrop.addEventListener("click", (e) => {
-    if (e.target === adminBackdrop) closeAdminGate();
-  });
+  const closeAdminGate = () => { adminGateOpen = false; render(); if (typeof releaseModalFocus === "function") releaseModalFocus(); };
+  if (adminBackdrop) {
+    adminBackdrop.addEventListener("click", (e) => {
+      if (e.target === adminBackdrop) closeAdminGate();
+    });
+    const dlg = adminBackdrop.querySelector(".kbdModal");
+    if (dlg && typeof trapModalFocus === "function") trapModalFocus(dlg, document.getElementById("adminGateInput"));
+  }
   const adminCloseBtn = document.getElementById("adminGateCloseBtn");
   if (adminCloseBtn) adminCloseBtn.addEventListener("click", closeAdminGate);
   const adminCancelBtn = document.getElementById("adminGateCancelBtn");
@@ -723,9 +735,10 @@ function attachPickerHandlers() {
       adminGateOpen = false;
       await enableAdminMode();
       render();
+      if (typeof releaseModalFocus === "function") releaseModalFocus();
     } else {
       inp.classList.add("error");
-      err.textContent = "Password salah. Coba lagi.";
+      err.textContent = "Lu bukan admin";
       setTimeout(() => inp.classList.remove("error"), 400);
       inp.focus();
     }

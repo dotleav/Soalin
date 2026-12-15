@@ -37,7 +37,7 @@ function render() {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     html += `<div class="offlineBar">Offline — kuis tersimpan tetap bisa dipakai</div>`;
   }
-  html += `<main class="wrap">`;
+  html += `<main class="wrap" id="mainContent" tabindex="-1">`;
 
   if (quizMode === "biasa") {
     html += biasaLoaded ? renderBiasaMode() : `<div class="empty">Memuat soal\u2026</div>`;
@@ -146,10 +146,26 @@ function attachHandlers() {
   });
 
   const resetBtn = document.getElementById("resetBtn");
-  if (resetBtn) resetBtn.addEventListener("click", () => {
-    if (quizMode === "biasa") handleResetBiasa();
-    else handleResetTentamen();
-  });
+  if (resetBtn) {
+    let resetArmTimer = null;
+    resetBtn.addEventListener("click", () => {
+      if (!resetBtn.classList.contains("armed")) {
+        resetBtn.classList.add("armed");
+        resetBtn.innerHTML = `${svgIcon("warning")} <span>Yakin?</span>`;
+        resetBtn.setAttribute("aria-label", "Konfirmasi reset");
+        clearTimeout(resetArmTimer);
+        resetArmTimer = setTimeout(() => {
+          resetBtn.classList.remove("armed");
+          resetBtn.innerHTML = `${svgIcon("reset")} <span class="lbl">Reset</span>`;
+          resetBtn.setAttribute("aria-label", "Reset");
+        }, 3000);
+        return;
+      }
+      clearTimeout(resetArmTimer);
+      if (quizMode === "biasa") handleResetBiasa();
+      else handleResetTentamen();
+    });
+  }
 
   const shuffleBtnEl = document.getElementById("shuffleBtn");
   if (shuffleBtnEl) shuffleBtnEl.addEventListener("click", () => {
@@ -161,6 +177,10 @@ function attachHandlers() {
   if (pomoBtn && typeof pomoToggle === "function") {
     pomoBtn.addEventListener("click", () => pomoToggle());
     pomoBtn.addEventListener("contextmenu", (e) => { e.preventDefault(); pomoReset(); });
+  }
+  const pomoResetBtn = document.getElementById("pomoResetBtn");
+  if (pomoResetBtn && typeof pomoReset === "function") {
+    pomoResetBtn.addEventListener("click", () => pomoReset());
   }
   const optShuffleBtn = document.getElementById("optShuffleBtn");
   if (optShuffleBtn && typeof setOptShuffle === "function") optShuffleBtn.addEventListener("click", () => {
@@ -211,18 +231,26 @@ function attachHandlers() {
 
   const latihanSearch = document.getElementById("latihanSearchInput");
   if (latihanSearch) {
+    let searchTimer = null;
     latihanSearch.addEventListener("input", () => {
-      const pos = latihanSearch.selectionStart;
       biasaSearchQuery = latihanSearch.value;
       biasaVisibleCount = LOAD_BATCH;
-      render();
-      const next = document.getElementById("latihanSearchInput");
-      if (next) {
-        next.focus();
-        if (pos !== null) {
-          try { next.setSelectionRange(pos, pos); } catch {}
-        }
-      }
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = renderBiasaMode();
+        const curMain = app.querySelector("main.wrap");
+        if (!curMain) { render(); return; }
+        const curList = curMain.querySelector(".qList, .empty");
+        const nextList = tmp.querySelector(".qList, .empty");
+        if (curList && nextList) curList.replaceWith(nextList);
+        const curMore = curMain.querySelector("#loadMoreBtn");
+        const nextMore = tmp.querySelector("#loadMoreBtn");
+        if (curMore && nextMore) curMore.replaceWith(nextMore);
+        else if (curMore) curMore.remove();
+        else if (nextMore) curMain.appendChild(nextMore);
+        attachHandlers();
+      }, 120);
     });
   }
 
@@ -279,7 +307,7 @@ function attachHandlers() {
   const kbdHelpBtn = document.getElementById("kbdHelpBtn");
   if (kbdHelpBtn) kbdHelpBtn.addEventListener("click", toggleKbdHelpModal);
   app.querySelectorAll("[data-note-qid]").forEach(el => {
-    el.addEventListener("click", () => {
+    const openNote = () => {
       const qId = el.dataset.noteQid;
       openNoteQid = (openNoteQid === qId) ? null : qId;
       render();
@@ -289,7 +317,13 @@ function attachHandlers() {
           if (ta) ta.focus();
         });
       }
-    });
+    };
+    el.addEventListener("click", openNote);
+    if (el.classList.contains("qNotePreview")) {
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openNote(); }
+      });
+    }
   });
   app.querySelectorAll("[data-note-save]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -317,6 +351,25 @@ function attachHandlers() {
 
 
 
+  const resetFilterBtn = document.getElementById("resetBiasaFilterBtn");
+  if (resetFilterBtn) resetFilterBtn.addEventListener("click", () => {
+    biasaTypeFilter = "all";
+    biasaStatusFilter = "all";
+    biasaSearchQuery = "";
+    biasaVisibleCount = LOAD_BATCH;
+    render();
+  });
+
+  const cbtFlagJumpBtn = document.getElementById("cbtFlagJumpBtn");
+  if (cbtFlagJumpBtn) cbtFlagJumpBtn.addEventListener("click", () => {
+    if (!cbtFlagged.size) return;
+    const sorted = Array.from(cbtFlagged).sort((a, b) => a - b);
+    const next = sorted.find((idx) => idx > currentIdx);
+    currentIdx = next !== undefined ? next : sorted[0];
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   const cbtFlagBtn = document.getElementById("cbtFlagBtn");
   if (cbtFlagBtn) cbtFlagBtn.addEventListener("click", () => {
     if (cbtFlagged.has(currentIdx)) cbtFlagged.delete(currentIdx);
@@ -334,10 +387,70 @@ function attachHandlers() {
   if (pkgSwitchBtn) pkgSwitchBtn.addEventListener("click", () => { pickerOpen = true; dropMsg = ""; render(); });
 }
 
+// ── Focus Trap & Scroll Lock untuk semua modal ─────────────────────────────
+let _modalReturnEl = null;
+let _modalReturnId = null;
+let _activeModalEl = null;
+function getModalFocusables(root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => el.offsetParent !== null || el === document.activeElement);
+}
+function trapModalFocus(modalEl, initialFocusEl) {
+  if (!modalEl) return;
+  if (!_activeModalEl) {
+    const cur = document.activeElement;
+    if (cur && cur !== document.body && !modalEl.contains(cur)) {
+      _modalReturnEl = cur;
+      _modalReturnId = cur.id || null;
+    }
+  }
+  _activeModalEl = modalEl;
+  document.body.classList.add("modalOpen");
+  const focusables = getModalFocusables(modalEl);
+  const target = (initialFocusEl && !initialFocusEl.disabled) ? initialFocusEl : focusables[0];
+  if (target && typeof target.focus === "function") {
+    requestAnimationFrame(() => target.focus());
+  }
+}
+function releaseModalFocus() {
+  _activeModalEl = null;
+  document.body.classList.remove("modalOpen");
+  const byId = _modalReturnId ? document.getElementById(_modalReturnId) : null;
+  const target = (byId && byId.isConnected) ? byId : (_modalReturnEl && _modalReturnEl.isConnected ? _modalReturnEl : null);
+  _modalReturnEl = null;
+  _modalReturnId = null;
+  if (target && typeof target.focus === "function") {
+    requestAnimationFrame(() => target.focus());
+  }
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !_activeModalEl || !_activeModalEl.isConnected) return;
+  const list = getModalFocusables(_activeModalEl);
+  if (!list.length) { e.preventDefault(); return; }
+  const first = list[0];
+  const last = list[list.length - 1];
+  if (e.shiftKey) {
+    if (document.activeElement === first || !_activeModalEl.contains(document.activeElement)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else {
+    if (document.activeElement === last || !_activeModalEl.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}, true);
+
 // ── Overlay Pintasan Keyboard (?) & Eliminasi Opsi (Strike-out) ──────────
 function toggleKbdHelpModal(forceClose) {
   const existing = document.getElementById("kbdHelpModal");
-  if (existing) { existing.remove(); return; }
+  if (existing) {
+    existing.remove();
+    releaseModalFocus();
+    return;
+  }
   if (forceClose === true) return;
   const bd = document.createElement("div");
   bd.id = "kbdHelpModal";
@@ -359,9 +472,12 @@ function toggleKbdHelpModal(forceClose) {
       </div>
     </div>`;
   bd.addEventListener("click", (ev) => {
-    if (ev.target === bd || ev.target.closest(".kbdModalClose")) bd.remove();
+    if (ev.target === bd || ev.target.closest(".kbdModalClose")) toggleKbdHelpModal(true);
   });
   document.body.appendChild(bd);
+  const dialog = bd.querySelector(".kbdModal");
+  const closeBtn = bd.querySelector(".kbdModalClose");
+  trapModalFocus(dialog || bd, closeBtn);
 }
 
 app.addEventListener("click", (e) => {
@@ -372,19 +488,25 @@ app.addEventListener("click", (e) => {
   const qId = sb.dataset.strikeQid;
   const letter = sb.dataset.strikeLetter;
   const struck = toggleOptEliminated(qId, letter);
-  const opt = sb.closest(".option");
+  const row = sb.closest(".optRow");
+  const opt = row ? row.querySelector(".option") : sb.closest(".option");
+  if (row) row.classList.toggle("eliminated", struck);
   if (opt) opt.classList.toggle("eliminated", struck);
+  sb.setAttribute("aria-pressed", String(struck));
   sb.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
 }, true);
 
 app.addEventListener("contextmenu", (e) => {
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (!opt || opt.classList.contains("locked")) return;
-  const strikeBtn = opt.querySelector(".optStrikeBtn");
+  const row = opt.closest(".optRow");
+  const strikeBtn = (row || opt).querySelector(".optStrikeBtn");
   if (!strikeBtn) return;
   e.preventDefault();
   const struck = toggleOptEliminated(opt.dataset.qid, opt.dataset.letter);
+  if (row) row.classList.toggle("eliminated", struck);
   opt.classList.toggle("eliminated", struck);
+  strikeBtn.setAttribute("aria-pressed", String(struck));
   strikeBtn.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
 });
 
@@ -411,7 +533,12 @@ app.addEventListener("submit", (e) => {
 
 // ── Keyboard shortcuts untuk belajar di desktop ───────────────────────────
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return; }
+  if (e.key === "Escape") {
+    if (document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return; }
+    if (typeof adminGateOpen !== "undefined" && adminGateOpen) { adminGateOpen = false; render(); releaseModalFocus(); return; }
+    if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) { mixedCbtOpen = false; render(); releaseModalFocus(); return; }
+    if (typeof statsModalOpen !== "undefined" && statsModalOpen) { statsModalOpen = false; render(); releaseModalFocus(); return; }
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -431,12 +558,19 @@ document.addEventListener("keydown", (e) => {
     const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
     const letter = idxMap[(e.key || "").toLowerCase()];
     if (letter) {
+      const findOpt = (c) => {
+        const badge = c.querySelector(`.option:not(.locked) .letter[data-letter="${letter}"]`);
+        if (badge) return badge.closest(".option");
+        const idx = "ABCDE".indexOf(letter);
+        const opts = idx >= 0 ? c.querySelectorAll(".option:not(.locked)") : [];
+        return (opts[idx]) || c.querySelector(`.option[data-letter="${letter}"]:not(.locked)`);
+      };
       const cards = Array.from(app.querySelectorAll(".qCard[data-qid]"));
       const targetCard = cards.find(c => {
         const r = c.getBoundingClientRect();
-        return r.bottom > 80 && c.querySelector(`.option[data-letter="${letter}"]:not(.locked)`);
-      }) || cards.find(c => c.querySelector(`.option[data-letter="${letter}"]:not(.locked)`));
-      const opt = targetCard && targetCard.querySelector(`.option[data-letter="${letter}"]:not(.locked)`);
+        return r.bottom > 80 && findOpt(c);
+      }) || cards.find(c => findOpt(c));
+      const opt = targetCard && findOpt(targetCard);
       if (opt) opt.click();
     }
     return;
@@ -450,8 +584,12 @@ document.addEventListener("keydown", (e) => {
     const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
     const letter = idxMap[(e.key || "").toLowerCase()];
     if (letter) {
-      const opt = app.querySelector(`.option[data-letter="${letter}"]`);
-      if (opt && !opt.classList.contains("locked")) opt.click();
+      const badge = app.querySelector(`.option:not(.locked) .letter[data-letter="${letter}"]`);
+      const idx = "ABCDE".indexOf(letter);
+      const opt = (badge && badge.closest(".option"))
+        || (idx >= 0 ? app.querySelectorAll(".option:not(.locked)")[idx] : null)
+        || app.querySelector(`.option[data-letter="${letter}"]:not(.locked)`);
+      if (opt) opt.click();
     }
   }
 });
@@ -478,6 +616,12 @@ async function boot() {
 }
 window.addEventListener("online", render);
 window.addEventListener("offline", render);
+window.addEventListener("beforeunload", (e) => {
+  if (typeof quizMode !== "undefined" && quizMode === "tentamen" && typeof tentamenState !== "undefined" && tentamenState === "running") {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
 window.addEventListener("scroll", () => {
   const btn = document.getElementById("scrollTopBtn");
   if (btn) btn.classList.toggle("visible", window.scrollY > 420);
@@ -485,6 +629,21 @@ window.addEventListener("scroll", () => {
 boot();
 
 document.addEventListener("click", (e) => {
+  const copyBtn = e.target.closest?.("[data-mp-copy]");
+  if (copyBtn) {
+    const code = copyBtn.dataset.mpCopy || "";
+    if (code && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(() => {
+        copyBtn.textContent = "Tersalin!";
+        copyBtn.classList.add("copied");
+        setTimeout(() => {
+          copyBtn.textContent = "Salin";
+          copyBtn.classList.remove("copied");
+        }, 1500);
+      }).catch(() => {});
+    }
+    return;
+  }
   const aiBtn = e.target.closest?.("[data-ai-explain]");
   if (aiBtn && typeof askAiExplain === "function") {
     askAiExplain(aiBtn.dataset.aiExplain);

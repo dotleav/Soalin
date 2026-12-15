@@ -93,10 +93,12 @@
   box-shadow: var(--shadow-card);
   transition: transform 0.14s, border-color 0.15s, background 0.15s;
 }
-.quickActionCard:hover {
-  border-color: var(--accent);
-  background: var(--card-soft);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .quickActionCard:hover {
+    border-color: var(--accent);
+    background: var(--card-soft);
+    transform: translateY(-1px);
+  }
 }
 .quickActionCard.primary {
   border-color: var(--accent);
@@ -156,7 +158,6 @@
   color: var(--text);
   font: inherit;
   font-size: 0.88rem;
-  outline: none;
   transition: border-color 0.15s;
 }
 .pkgSearchInput:focus {
@@ -295,8 +296,8 @@
 /* 8. Floating Scroll-to-Top Button (Mode Latihan) */
 .scrollTopBtn {
   position: fixed;
-  right: 18px;
-  bottom: 20px;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(20px, calc(12px + env(safe-area-inset-bottom)));
   z-index: 45;
   width: 42px;
   height: 42px;
@@ -384,7 +385,6 @@
   color: var(--text);
   font: inherit;
   font-size: 0.84rem;
-  outline: none;
 }
 .latihanSearchInput:focus { border-color: var(--accent); }
 .latihanJumpGroup {
@@ -402,7 +402,6 @@
   font: inherit;
   font-size: 0.84rem;
   text-align: center;
-  outline: none;
 }
 .latihanJumpInput:focus { border-color: var(--accent); }
 .latihanJumpBtn {
@@ -428,7 +427,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px;
+  min-height: 32px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--card-soft);
@@ -483,7 +483,8 @@ main.wrap { padding-bottom: 84px; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px;
+  min-height: 32px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--card-soft);
@@ -687,31 +688,39 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   cursor: pointer;
 }
 
+.optRow {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.optRow .option {
+  flex: 1;
+  min-width: 0;
+}
 .optStrikeBtn {
-  margin-left: auto;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
+  width: 38px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
   background: var(--card-soft);
   color: var(--muted2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.55;
-  transition: opacity 0.15s, border-color 0.15s, color 0.15s, background-color 0.15s;
+  opacity: 0.72;
+  transition: opacity 0.15s, border-color 0.15s, color 0.15s, background-color 0.15s, transform 0.12s;
 }
-.option:hover .optStrikeBtn,
+.optRow:hover .optStrikeBtn,
 .optStrikeBtn:focus-visible,
-.option.eliminated .optStrikeBtn {
+.optRow.eliminated .optStrikeBtn {
   opacity: 1;
 }
-.option.eliminated .optStrikeBtn {
+.optRow.eliminated .optStrikeBtn {
   border-color: var(--wrong);
   background: rgba(239, 68, 68, 0.12);
   color: var(--wrong);
@@ -800,6 +809,7 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   position: fixed;
   inset: 0;
   z-index: 95;
+  overscroll-behavior: contain;
   background: rgba(0, 0, 0, 0.56);
   display: flex;
   align-items: center;
@@ -878,7 +888,6 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   background: var(--card-soft);
   color: var(--text);
   font-size: 0.9rem;
-  outline: none;
 }
 .adminGateInput:focus { border-color: var(--accent); }
 .adminGateInput.error {
@@ -909,3 +918,268 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   color: #fff;
 }
 .adminGateSubmitBtn:disabled { opacity: 0.6; cursor: wait; }
+
+/* 15. Mobile CBT sticky timer bar, Reset confirmation, Pomodoro reset & Picker settings jump */
+.cbtMobileBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.cbtMobileBar.urgent, .cbtMobileBar.expired { border-color: var(--wrong-strong); }
+.cbtMobileBar .cbtTimerNum { font-size: 1.15rem; }
+.cbtMobileBar.urgent .cbtTimerNum, .cbtMobileBar.expired .cbtTimerNum { color: var(--wrong-strong); }
+.cbtMobileMeta { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+@media (min-width: 960px) {
+  .cbtMobileBar { display: none; }
+}
+@media (max-width: 959px) {
+  .cbtNavRow {
+    position: sticky;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 30;
+    background: var(--bg);
+    padding: 8px 0;
+    margin: 10px 0 12px;
+    border-top: 1px solid var(--border-light);
+  }
+}
+@keyframes modalPopIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes sheetSlideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.kbdModal {
+  animation: modalPopIn 180ms var(--ease-out) both;
+}
+@media (max-width: 560px) {
+  .kbdModalBackdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .kbdModal, .mixModal {
+    max-width: 100%;
+    max-height: 88dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+    animation: sheetSlideUp 200ms var(--ease-out) both;
+  }
+}
+.settingsCard {
+  scroll-margin-top: 16px;
+}
+.resetBtn.armed {
+  width: auto !important;
+  padding: 0 10px !important;
+  color: var(--wrong) !important;
+  border-color: var(--wrong-strong) !important;
+  background: rgba(229, 66, 58, 0.14) !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+}
+.pomoResetBtn {
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--muted2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.pomoResetBtn:hover { color: var(--wrong); border-color: var(--wrong-strong); }
+.pickerSettingsJump {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pickerSettingsJump:hover { border-color: var(--accent); color: var(--accent); }
+
+/* 16. Skip link, collapsed tracker pill, CBT flag jump, Mabar copy & origin-aware dropdown */
+.skipLink {
+  position: fixed;
+  left: 12px;
+  top: -60px;
+  z-index: 200;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #1b1200;
+  font-weight: 800;
+  font-size: 0.84rem;
+  text-decoration: none;
+  transition: top 140ms var(--ease-out);
+}
+.skipLink:focus {
+  top: 12px;
+}
+.collapsedToggleWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.collapsedTrackerPill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.cbtFlagJumpBtn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--accent2, var(--accent));
+  background: var(--accent2-soft, var(--accent-soft));
+  color: var(--accent2, var(--accent));
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mpCopyBtn {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.mpCopyBtn.copied {
+  border-color: var(--correct);
+  color: var(--correct);
+}
+@keyframes dropPopIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+.themeModeOptions {
+  transform-origin: top;
+  animation: dropPopIn 150ms var(--ease-out) both;
+}
+
+/* 17. Overall Visual & Typographic Polish (preserves all theme concepts) */
+body:not(.p5):not(.darkv2):not(.lightv2) .headerZone {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
+}
+body:not(.p5):not(.darkv2):not(.lightv2) .headerZone:has(.collapsedToggleWrap) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+body:not(.p5):not(.darkv2):not(.lightv2) .qCard,
+body:not(.p5):not(.darkv2):not(.lightv2) .settingsCard,
+body:not(.p5):not(.darkv2):not(.lightv2) .categoryGroup,
+body:not(.p5):not(.darkv2):not(.lightv2) .streakBanner {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow-card);
+}
+body.light .qCard,
+body.light .settingsCard,
+body.light .categoryGroup,
+body.light .streakBanner,
+body.koceng .qCard,
+body.capy .qCard {
+  box-shadow: 0 2px 10px rgba(36, 26, 63, 0.05), var(--shadow-card);
+}
+
+/* Picker header & Quick Action polish */
+.pickerHeader {
+  padding: 26px 0 16px;
+}
+body:not(.p5):not(.doksli):not(.sxf) .pickerHeader h1 {
+  letter-spacing: -0.02em;
+}
+.quickActionCard {
+  padding: 13px 15px;
+}
+body:not(.p5) .quickActionCard.primary {
+  background: linear-gradient(135deg, var(--accent-soft), transparent 75%), var(--card);
+}
+@media (min-width: 560px) {
+  .pickerQuickRow .quickActionCard.primary {
+    grid-column: 1 / -1;
+  }
+}
+.quickActionTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.quickActionTitle svg {
+  color: var(--accent);
+}
+
+/* Streak progress gradient */
+body:not(.p5) .streakFill {
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+}
+body:not(.p5) .streakBadge.active {
+  box-shadow: 0 0 0 1px var(--accent-soft);
+}
+
+/* Active package indicator */
+body:not(.p5) .packageItem.active {
+  border-left: 3.5px solid var(--accent);
+}
+
+/* Question number pill & option letter hover feedback (non-P5) */
+body:not(.p5):not(.doksli) .qNum {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.88em;
+  margin-right: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  body:not(.p5) .option:hover:not(.locked) .letter {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+/* Explanation visual separation */
+body:not(.p5) .explanation {
+  border-left: 3.5px solid var(--blue);
+}
+
+/* Subtle custom scrollbar on desktop */
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted3); }
+}

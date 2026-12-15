@@ -108,6 +108,10 @@ function renderCbtRunning() {
 
   let html = `<div class="cbtWrap${isFresh ? " quiz-fade-in" : ""}" style="--cbt:${cfg.color};">`;
   html += `<div class="cbtLayout"><div class="cbtMainCol">`;
+  html += `<div class="cbtMobileBar${!cbtExpired && cbtTimeLeft <= 60 ? " urgent" : ""}${cbtExpired ? " expired" : ""}" id="cbtMobileBar">
+    <span class="cbtTimerNum mono" id="cbtTimerNumMob">${cbtFmtClock(cbtExpired ? 0 : cbtTimeLeft)}</span>
+    <span class="cbtMobileMeta">Soal <span class="mono">${qNum}/${total}</span>${cbtFlagged.size ? ` · ${cbtFlagged.size} ragu` : ""}</span>
+  </div>`;
   if (cbtExpired) {
     html += `<div class="timeoutNotice">${svgIcon("warning")} <span>Waktu paket habis. Jawaban dikunci, tekan Submit untuk melihat nilai.</span></div>`;
   }
@@ -128,7 +132,7 @@ function renderCbtRunning() {
       <div class="cbtQOf">Soal <span class="mono">${qNum}</span> dari <span class="mono">${total}</span></div>
     </div>
     <div class="cbtTrack"><div class="cbtTrackFill" id="cbtTrackFill" style="width:${pct}%;"></div></div>
-    <div class="cbtGridHead"><span class="v2hide">Daftar soal</span><span class="mono" id="cbtCountText">${cbtAnsweredCount()}/${total}<span class="v2hide"> dijawab</span></span></div>
+    <div class="cbtGridHead"><span class="v2hide">Daftar soal</span>${cbtFlagged.size ? `<button type="button" class="cbtFlagJumpBtn" id="cbtFlagJumpBtn" title="Lompat ke soal ragu-ragu berikutnya">Ragu (${cbtFlagged.size}) →</button>` : ""}<span class="mono" id="cbtCountText">${cbtAnsweredCount()}/${total}<span class="v2hide"> dijawab</span></span></div>
     <div class="cbtGrid" id="cbtGrid">`;
   for (let i = 0; i < total; i++) {
     const cls = (cbtIsAnswered(i) ? " done" : "") + (cbtFlagged.has(i) ? " flagged" : "") + (i === currentIdx ? " current" : "");
@@ -202,8 +206,13 @@ function cbtUpdateTimerDOM() {
   const num = document.getElementById("cbtTimerNum");
   const card = document.getElementById("cbtTimerCard");
   const fill = document.getElementById("cbtTrackFill");
+  const numMob = document.getElementById("cbtTimerNumMob");
+  const barMob = document.getElementById("cbtMobileBar");
+  const clockStr = cbtFmtClock(cbtTimeLeft);
+  if (numMob) numMob.textContent = clockStr;
+  if (barMob) barMob.classList.toggle("urgent", cbtTimeLeft <= 60);
   if (!num || !card) return;
-  num.textContent = cbtFmtClock(cbtTimeLeft);
+  num.textContent = clockStr;
   card.classList.toggle("urgent", cbtTimeLeft <= 60);
   if (fill) fill.style.width = Math.max(0, Math.min(100, (cbtTimeLeft / cbtSessionSec) * 100)) + "%";
 }

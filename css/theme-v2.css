@@ -40,7 +40,8 @@ body.darkv2, body.lightv2 {
 }
 body.darkv2 { color-scheme: dark; }
 body.lightv2 { color-scheme: light; }
-body.darkv2 *, body.lightv2 * { transition-property: background-color, border-color, color; transition-duration: 120ms; }
+body.darkv2 :is(button, input, select, textarea, .option, .packageItem, .categoryHeader, .settingsSwitch),
+body.lightv2 :is(button, input, select, textarea, .option, .packageItem, .categoryHeader, .settingsSwitch) { transition-property: background-color, border-color, color; transition-duration: 120ms; }
 body.darkv2 button:active:not(:disabled), body.lightv2 button:active:not(:disabled) { transform: scale(0.98); }
 
 /* Teks: satu keluarga, kapital tidak dipakai untuk label */
@@ -68,6 +69,7 @@ body.darkv2 .doneBanner, body.lightv2 .doneBanner {
 
 /* Permukaan */
 body.darkv2 .headerZone, body.lightv2 .headerZone { background: var(--bg); border-bottom: 1px solid var(--border); }
+body.darkv2 .headerZone:has(.collapsedToggleWrap), body.lightv2 .headerZone:has(.collapsedToggleWrap) { background: transparent; border-bottom-color: transparent; }
 body.darkv2 .headerZone::before, body.darkv2 .headerZone::after, body.lightv2 .headerZone::before, body.lightv2 .headerZone::after { content: none; display: none; }
 body.darkv2 .modeBar, body.lightv2 .modeBar { background: var(--bg); border-bottom: 1px solid var(--border); }
 body.darkv2 .progressCard, body.darkv2 .doneBanner, body.darkv2 .timerCard, body.darkv2 .statBox2, body.darkv2 .scoreHero,

@@ -3,9 +3,11 @@ function renderHeaderZone() {
   const quizzableAll = allQuestions.filter(q => !q.isBroken && !q.isIsian);
   const totalQ = quizzableAll.length; // soal rusak & soal isian tidak dihitung di tracker
   let trackerHtml = "";
+  let miniTracker = "";
   if (quizMode === "biasa" && biasaLoaded) {
     const answeredCount = quizzableAll.filter(q => biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null).length;
     const correctCount = quizzableAll.filter(q => biasaAnswersMap[q.id] === q.answer).length;
+    miniTracker = `${answeredCount}/${totalQ}`;
     trackerHtml = `
       <div class="tracker">
         <div class="count mono">${answeredCount}/${totalQ}</div>
@@ -15,6 +17,7 @@ function renderHeaderZone() {
   } else if (quizMode === "tentamen" && tentamenState === "running") {
     const tentAnswered = tentamenAnswers.filter((a) => a !== null && a !== undefined && a !== "skipped").length;
     const tentCorrect = tentamenAnswers.filter((a, i) => a && a !== "skipped" && (tentamenQuestions[i]?.isIsian ? (typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(tentamenQuestions[i]) : true) : a === tentamenQuestions[i]?.answer)).length;
+    miniTracker = cbtActive() ? `${cbtAnsweredCount()}/${tentamenQuestions.length}` : `${tentAnswered}/${tentamenQuestions.length}`;
     trackerHtml = `
       <div class="tracker">
         <div class="count mono" id="trackerCount">${cbtActive() ? `${cbtAnsweredCount()}/${tentamenQuestions.length}` : `${tentAnswered}/${tentamenQuestions.length}`}</div>
@@ -27,7 +30,9 @@ function renderHeaderZone() {
   const activeShuffle = quizMode === "biasa" ? biasaShuffleOn : tentamenShuffleOn;
   const showReset = (quizMode === "biasa" && biasaLoaded) || (quizMode === "tentamen" && tentamenState !== "setup");
 
+  const collapsedPill = miniTracker;
   return `
+    <a href="#mainContent" class="skipLink">Langsung ke soal</a>
     <div class="headerZone">
       ${headerHidden ? "" : `
       <div class="headerCollapse">
@@ -51,21 +56,22 @@ function renderHeaderZone() {
           <button class="hideToggleBtn${headerHidden ? " active" : ""}" id="hideHeaderBtn" title="Sembunyikan header" aria-label="Sembunyikan header">
             <span class="arrow">${svgIcon("chevron-up")}</span>
           </button>
-          <button class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>
+          <button type="button" class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" aria-pressed="${!isMuted}" aria-label="${isMuted ? "Nyalakan suara" : "Matikan suara"}" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>
           <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Latihan</button>
           <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
           ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button><button class="shuffleBtn iconBtn${typeof optShuffleOn !== "undefined" && optShuffleOn ? " active" : ""}" id="optShuffleBtn" aria-pressed="${typeof optShuffleOn !== "undefined" && optShuffleOn}" aria-label="Acak opsi" title="Acak urutan opsi A–E">${svgIcon("list")} <span class="lbl">Opsi ${typeof optShuffleOn !== "undefined" && optShuffleOn ? "Acak" : "Urut"}</span></button>` : ""}
           ${showReset ? `<button class="resetBtn iconBtn" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
-          <button class="shuffleBtn iconBtn${typeof pomoActive !== "undefined" && pomoActive ? " active" : ""}" id="pomoBtn" aria-label="Timer Pomodoro" title="Timer Pomodoro (klik mulai/jeda, klik kanan reset)">${svgIcon("timer")} <span class="lbl mono" id="pomoLabel">${typeof pomoPhase !== "undefined" && pomoPhase === "break" ? "Istirahat" : "Fokus"} ${typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00"}</span></button>
+          <button type="button" class="shuffleBtn iconBtn${typeof pomoActive !== "undefined" && pomoActive ? " active" : ""}" id="pomoBtn" aria-label="Timer Pomodoro" title="Timer Pomodoro (klik mulai/jeda)">${svgIcon("timer")} <span class="lbl mono" id="pomoLabel">${typeof pomoPhase !== "undefined" && pomoPhase === "break" ? "Istirahat" : "Fokus"} ${typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00"}</span></button>${(typeof pomoActive !== "undefined" && (pomoActive || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== (pomoPhase === "break" ? 300 : 1500)))) ? `<button type="button" class="pomoResetBtn" id="pomoResetBtn" aria-label="Reset timer Pomodoro" title="Reset Pomodoro">${svgIcon("reset")}</button>` : ""}
           <button type="button" class="kbdHelpBtn" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
         </div>
       </div>`}
 
       ${headerHidden ? `
       <div class="collapsedToggleWrap">
-        <button class="hideToggleBtn" id="hideHeaderBtn" title="Tampilkan header" aria-label="Tampilkan header">
+        <button type="button" class="hideToggleBtn" id="hideHeaderBtn" title="Tampilkan header" aria-label="Tampilkan header">
           <span class="arrow" style="transform:rotate(180deg);">${svgIcon("chevron-up")}</span>
         </button>
+        ${collapsedPill ? `<span class="collapsedTrackerPill mono" aria-label="Progres">${collapsedPill}</span>` : ""}
       </div>` : ""}
     </div>
   `;
@@ -91,19 +97,19 @@ function renderBiasaFilterBarHtml(allQ) {
   let html = `<div class="typeFilterBar" role="tablist" aria-label="Filter soal">`;
   if (typeCount > 1) {
     html += `
-      <button class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
-      ${mcqCount ? `<button class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
-      ${isianCount ? `<button class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
-      ${brokenCount ? `<button class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
+      <button type="button" role="tab" aria-selected="${biasaTypeFilter === "all"}" class="typeFilterChip${biasaTypeFilter === "all" ? " active" : ""}" data-type-filter="all">Semua (${allQ.length})</button>
+      ${mcqCount ? `<button type="button" role="tab" aria-selected="${biasaTypeFilter === "mcq"}" class="typeFilterChip${biasaTypeFilter === "mcq" ? " active" : ""}" data-type-filter="mcq">Pilihan Ganda (${mcqCount})</button>` : ""}
+      ${isianCount ? `<button type="button" role="tab" aria-selected="${biasaTypeFilter === "isian"}" class="typeFilterChip${biasaTypeFilter === "isian" ? " active" : ""}" data-type-filter="isian">Isian (${isianCount})</button>` : ""}
+      ${brokenCount ? `<button type="button" role="tab" aria-selected="${biasaTypeFilter === "broken"}" class="typeFilterChip${biasaTypeFilter === "broken" ? " active" : ""}" data-type-filter="broken">Soal Rusak (${brokenCount})</button>` : ""}
     `;
   }
   if (showStatusBar) {
     html += `
-      <button class="typeFilterChip statusFilterChip${biasaStatusFilter === "all" ? " active" : ""}" data-status-filter="all">Semua Status</button>
-      ${unansweredCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "unanswered" ? " active" : ""}" data-status-filter="unanswered">Belum Dijawab (${unansweredCount})</button>` : ""}
-      ${wrongCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "wrong" ? " active" : ""}" data-status-filter="wrong">Salah (${wrongCount})</button>` : ""}
-      ${bookmarkCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "bookmarked" ? " active" : ""}" data-status-filter="bookmarked">${svgIcon("bookmark")} Ditandai (${bookmarkCount})</button>` : ""}
-      ${dueCount ? `<button class="typeFilterChip statusFilterChip${biasaStatusFilter === "due" ? " active" : ""}" data-status-filter="due">Jatuh tempo (${dueCount})</button>` : ""}
+      <button type="button" role="tab" aria-selected="${biasaStatusFilter === "all"}" class="typeFilterChip statusFilterChip${biasaStatusFilter === "all" ? " active" : ""}" data-status-filter="all">Semua Status</button>
+      ${unansweredCount ? `<button type="button" role="tab" aria-selected="${biasaStatusFilter === "unanswered"}" class="typeFilterChip statusFilterChip${biasaStatusFilter === "unanswered" ? " active" : ""}" data-status-filter="unanswered">Belum Dijawab (${unansweredCount})</button>` : ""}
+      ${wrongCount ? `<button type="button" role="tab" aria-selected="${biasaStatusFilter === "wrong"}" class="typeFilterChip statusFilterChip${biasaStatusFilter === "wrong" ? " active" : ""}" data-status-filter="wrong">Salah (${wrongCount})</button>` : ""}
+      ${bookmarkCount ? `<button type="button" role="tab" aria-selected="${biasaStatusFilter === "bookmarked"}" class="typeFilterChip statusFilterChip${biasaStatusFilter === "bookmarked" ? " active" : ""}" data-status-filter="bookmarked">${svgIcon("bookmark")} Ditandai (${bookmarkCount})</button>` : ""}
+      ${dueCount ? `<button type="button" role="tab" aria-selected="${biasaStatusFilter === "due"}" class="typeFilterChip statusFilterChip${biasaStatusFilter === "due" ? " active" : ""}" data-status-filter="due">Jatuh tempo (${dueCount})</button>` : ""}
     `;
   }
   html += `</div>`;
@@ -194,7 +200,7 @@ function renderBiasaMode() {
   }
 
   if (filteredQ.length === 0) {
-    html += `<div class="empty">Tidak ada soal pada kategori ini.</div>`;
+    html += `<div class="empty">Tidak ada soal pada kategori ini.<br><button type="button" class="latihanJumpBtn" id="resetBiasaFilterBtn" style="margin-top:10px;">Tampilkan semua soal</button></div>`;
     return html;
   }
 
