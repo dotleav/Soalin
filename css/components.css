@@ -803,7 +803,53 @@
 .dropGuide { margin: 10px 0 6px; font-size: 0.84rem; color: var(--muted); text-align: center}
 .dropGuide strong { color: var(--text); font-weight: 800; }
 
-.pdfToggleWrap { margin-top: 8px; }
-.pdfToggleBtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 0.84rem; font-weight: 600; cursor: pointer; }
-.pdfToggleBtn:hover { border-color: var(--accent); color: var(--accent); }
-.pdfPages { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pdfToggleWrap {
+  margin-top: 12px;
+}
+
+.pdfToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 2px solid #d97706;
+  background: #f59e0b;
+  color: #1f2937;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #b45309, 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.pdfToggleBtn:hover {
+  background: #fbbf24;
+  border-color: #f59e0b;
+  transform: translateY(-1px);
+}
+
+.pdfToggleBtn[aria-expanded="true"] {
+  background: #ea580c;
+  border-color: #c2410c;
+  color: #fff;
+  box-shadow: 0 2px 0 #9a3412, 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.pdfPages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
+.pdfPages .exImg {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
