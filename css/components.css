@@ -733,6 +733,9 @@
 .aiExplainBtn:hover:not(:disabled) { border-color: var(--accent); }
 .aiExplainBox { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); font-size: 0.92rem; line-height: 1.55; }
 .aiExplainBox .tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.82rem; color: var(--accent); margin-bottom: 10px; }
+.aiChatSuggest { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.aiChatSuggestBtn { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.aiChatSuggestBtn:hover { border-color: var(--accent); color: var(--accent); }
 .aiChatMsgs { display: flex; flex-direction: column; gap: 10px; }
 .aiChatBubble.assistant { color: var(--text); }
 .aiChatBubble.assistant p { margin: 0 0 8px; }
@@ -796,3 +799,6 @@
 .blindSpotChip { padding: 2px 8px; border-radius: 6px; background: rgba(239,68,68,0.16); color: #ef4444; font-size: 0.8rem; font-weight: 700; }
 .customTagBar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
 .customTagPill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); font-size: 0.74rem; color: var(--accent); vertical-align: middle; }
+
+.dropGuide { margin: 10px 0 6px; font-size: 0.84rem; color: var(--muted); text-align: center}
+.dropGuide strong { color: var(--text); font-weight: 800; }

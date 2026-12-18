@@ -17,9 +17,9 @@ const GEN_LABEL = { "5": "Membuat soal 5 opsi", "4": "Membuat soal 4 opsi", "tf"
 const AI_DL_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg>`;
 
 // Batas pemrosesan: tiap panggilan AI memegang beberapa soal utuh (tidak pernah terpotong di tengah soal).
-const RECON_BATCH = 5;      // maksimal soal per panggilan
-const RECON_CHARS = 5500;   // maksimal karakter per panggilan
-const RECON_CONC = 4;       // panggilan AI paralel
+const RECON_BATCH = 12;     // maksimal soal per panggilan (Sonnet 5.5)
+const RECON_CHARS = 14000;  // maksimal karakter per panggilan
+const RECON_CONC = 3;       // panggilan AI paralel
 const GEN_CAP = 80;         // maksimal soal yang dibuat dari materi
 const QSTART = /^(?:(?:soal|no\.?)\s+)?(\d{1,3})(?:[.)](?=\s|$|[A-Za-z])|\s*\|)/i;  // baris pembuka soal: "12. ...", "No. 12.", atau "12 | ..."
 
@@ -36,16 +36,17 @@ const aiSafeName = (s) => String(s || "kuis").replace(/[\\/:*?"<>|]+/g, "_").tri
 const baseName = (n) => n.replace(/\.(docx|pdf)$/i, "");
 
 // ── Panggilan AI ──────────────────────────────────────────────────────────
-async function aiCall(system, user, maxTokens = 4000) {
+async function aiCall(system, user, maxTokens = 4000, task = "chat") {
+  const timeoutMs = (task === "recon" || task === "generate") ? 105000 : 40000;
   let lastErr = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 55000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
       const res = await fetch(AI_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ system, user, maxTokens }),
+        body: JSON.stringify({ system, user, maxTokens, task }),
         ...(ctrl ? { signal: ctrl.signal } : {}),
       });
       const data = await res.json().catch(() => ({}));
@@ -353,7 +354,7 @@ async function poolRun(items, limit, fn) {
 async function reconBatchOnce(batch) {
   const nos = [...new Set(batch.map((b) => b.no))];
   const text = batch.map((b) => b.lines.join("\n")).join("\n");
-  const j = aiJson(await aiCall(AI_SYS_JSON, reconPrompt(text, nos), 8000));
+  const j = aiJson(await aiCall(AI_SYS_JSON, reconPrompt(text, nos), 16000, "recon"));
   const want = new Set(nos);
   const qNo = (v) => Number(String(v ?? "").match(/\d+/)?.[0] || 0);
   const keep = (arr) => (Array.isArray(arr) ? arr : []).map((s) => ({ ...s, no: qNo(s?.no) })).filter((s) => want.has(s.no));
@@ -374,8 +375,23 @@ async function reconRun(dump, progress) {
   let done = 0, failed = 0, firstErr = null;
   progress(`Merekonstruksi bagian 0/${batches.length}…`);
   await poolRun(batches, RECON_CONC, async (b) => {
-    try { take(await reconBatchOnce(b)); }
-    catch (e) { failed++; firstErr ??= e; }
+    try {
+      take(await reconBatchOnce(b));
+    } catch (e) {
+      if (b.length > 1) {
+        const mid = Math.ceil(b.length / 2);
+        let okAny = false;
+        for (const sub of [b.slice(0, mid), b.slice(mid)]) {
+          if (!sub.length) continue;
+          try { take(await reconBatchOnce(sub)); okAny = true; }
+          catch (subErr) { firstErr ??= subErr; }
+        }
+        if (!okAny) failed++;
+      } else {
+        failed++;
+        firstErr ??= e;
+      }
+    }
     progress(`Merekonstruksi bagian ${++done}/${batches.length}…`);
   });
   if (failed === batches.length) throw firstErr;
@@ -428,10 +444,10 @@ async function materiRun(dump, mkPrompt, progress) {
   const basePlan = materiPlan(all, cap);
   const plan = [];
   for (const item of basePlan) {
-    const totalParts = Math.ceil(item.q / 8);
+    const totalParts = Math.ceil(item.q / 12);
     let rem = item.q, partIdx = 0;
     while (rem > 0) {
-      const q = Math.min(8, rem);
+      const q = Math.min(12, rem);
       plan.push({ c: item.c, q, partIdx: partIdx++, totalParts });
       rem -= q;
     }
@@ -439,7 +455,7 @@ async function materiRun(dump, mkPrompt, progress) {
   const parts = [];
   let done = 0, failed = 0, firstErr = null;
   await poolRun(plan, RECON_CONC, async ({ c, q, partIdx, totalParts }, i) => {
-    try { parts[i] = aiJson(await aiCall(AI_SYS_JSON, mkPrompt(c, q, partIdx, totalParts), Math.min(8000, 600 * q + 800))); }
+    try { parts[i] = aiJson(await aiCall(AI_SYS_JSON, mkPrompt(c, q, partIdx, totalParts), Math.min(16000, 1000 * q + 1500), "generate")); }
     catch (e) { failed++; firstErr ??= e; }
     progress(`Membuat soal ${++done}/${plan.length}…`);
   });
@@ -667,7 +683,7 @@ async function deleteUpload(id) {
 // ── Penilaian isian oleh AI ──────────────────────────────────────────────
 async function gradeIsian(q, answer) {
   const user = `Soal: ${q.question}\nKunci jawaban: ${q.answer}\nJawaban peserta: ${answer}\n\n${ISIAN_RULES}`;
-  const j = aiJson(await aiCall(`Kamu penilai jawaban essay/isian ujian kedokteran yang adil dan fokus pada substansi. Nilai kesamaan makna inti, bukan kesamaan kata per kata; terima parafrase atau format poin selama konsep intinya tepat, namun jangan meluluskan jawaban yang konsepnya keliru. ${AI_SYS_JSON}`, user, 350));
+  const j = aiJson(await aiCall(`Penilai isian kedokteran. Nilai makna inti (terima parafrase/poin yang benar). ${AI_SYS_JSON}`, user, 200, "grade"));
   const verdict = String(j.verdict || "").toLowerCase();
   if (!["benar", "hampir", "salah"].includes(verdict)) throw new Error("Penilaian AI tidak valid.");
   return { verdict, alasan: String(j.alasan || "").trim() };
@@ -704,6 +720,7 @@ function renderUploadPanel() {
         <button class="resetBtn customDelBtn" data-ai="del" data-id="${escapeAttr(u.id)}" title="Hapus">${svgIcon("trash")}</button>
       </div>`).join("");
   return `
+      <p class="dropGuide">Masukan soal atau materi yang <strong>belum</strong> sesuai template</p>
       <input type="file" id="docxInput" accept=".docx,.pdf" multiple hidden>
       <label class="dropZone aiDropZone" for="docxInput" data-drop="ai">
         <span class="dropIcon">${svgIcon("sparkle")}</span>
@@ -766,11 +783,13 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// ── Tanya AI: chat penjelasan mendalam per kartu soal ─────────────────────
+// ── Tanya AI: interface chat hemat token per kartu soal ───────────────────
 const AI_EXPLAIN_KEY = "soalin_ai_explain_v1";
+const AI_SUGGEST_EXPLAIN = "Jelaskan pertanyaan ini";
 let aiExplainCache = {};
 try { aiExplainCache = JSON.parse(localStorage.getItem(AI_EXPLAIN_KEY)) || {}; } catch { aiExplainCache = {}; }
 const aiExplainBusy = new Set();
+const aiChatOpen = new Set();
 const aiExplainErrors = {};
 
 const aiExplainKey = (qid) => `${activePackage?.id || ""}::${qid}`;
@@ -791,6 +810,12 @@ function saveAiExplainCache() {
   try { localStorage.setItem(AI_EXPLAIN_KEY, JSON.stringify(aiExplainCache)); } catch { /* noop */ }
 }
 
+function openAiChat(qid) {
+  if (!qid) return;
+  aiChatOpen.add(qid);
+  render();
+}
+
 function aiQuestionContext(q, qid) {
   const opts = Object.entries(q.options || {}).map(([k, v]) => `${k}. ${v}`).join("\n");
   let chosen = "";
@@ -800,34 +825,14 @@ function aiQuestionContext(q, qid) {
   } else if (typeof biasaAnswersMap === "object" && biasaAnswersMap) {
     chosen = biasaAnswersMap[qid] || "";
   }
-  const ctx = `Soal kedokteran:\n${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci jawaban: ${q.answer}${chosen ? `\nJawaban pengguna: ${chosen}` : ""}${q.explanation ? `\nCatatan awal: ${q.explanation}` : ""}`;
+  const shortExp = q.explanation ? String(q.explanation).slice(0, 220) : "";
+  const ctx = `Soal: ${q.question}\n${opts ? `Opsi:\n${opts}\n` : ""}Kunci: ${q.answer}${chosen ? ` | Jawab: ${chosen}` : ""}${shortExp ? `\nNote: ${shortExp}` : ""}`;
   return { ctx, hasOpts: !!opts };
 }
 
-async function askAiExplain(qid) {
-  const q = allQuestions.find((x) => x.id === qid);
-  if (!q || aiExplainBusy.has(qid)) return;
-  const key = aiExplainKey(qid);
-  delete aiExplainErrors[key];
-  aiExplainBusy.add(qid);
-  render();
-  try {
-    const { ctx, hasOpts } = aiQuestionContext(q, qid);
-    const point2 = hasOpts
-      ? "(2) mengapa opsi lain (terutama jawaban pengguna jika salah) tidak tepat"
-      : "(2) konsep atau kesalahan umum yang sering membuat jawaban keliru";
-    const prompt = `${ctx}\n\nJelaskan dengan bahasa Indonesia yang ringkas, jelas, dan klinis: (1) mengapa kunci jawaban benar, ${point2}, dan (3) tips ingat / jembatan keledai singkat jika ada. Maksimal 150 kata.`;
-    const text = await aiCall("Kamu tutor kedokteran yang ringkas, hangat, dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
-    const clean = String(text || "").trim();
-    if (!clean) throw new Error("Balasan AI kosong.");
-    aiExplainCache[key] = [{ role: "assistant", text: clean }];
-    saveAiExplainCache();
-  } catch (e) {
-    aiExplainErrors[key] = `Gagal meminta penjelasan AI: ${e.message}`;
-  } finally {
-    aiExplainBusy.delete(qid);
-    render();
-  }
+function askAiExplain(qid) {
+  // Tidak otomatis memanggil API tutor; hanya buka chat.
+  openAiChat(qid);
 }
 
 async function sendAiChat(qid, userText) {
@@ -837,14 +842,15 @@ async function sendAiChat(qid, userText) {
   const key = aiExplainKey(qid);
   const prev = aiExplainThreadOf(qid);
   delete aiExplainErrors[key];
+  aiChatOpen.add(qid);
   aiExplainCache[key] = [...prev, { role: "user", text: msg }].slice(-20);
   aiExplainBusy.add(qid);
   render();
   try {
     const { ctx } = aiQuestionContext(q, qid);
-    const history = prev.slice(-8).map((m) => `${m.role === "user" ? "Mahasiswa" : "Tutor"}: ${m.text}`).join("\n");
-    const prompt = `${ctx}${history ? `\n\nRiwayat chat sebelumnya:\n${history}` : ""}\n\nPertanyaan lanjutan mahasiswa: ${msg}\n\nJawab langsung, ringkas, dan klinis dalam bahasa Indonesia (maksimal 150 kata).`;
-    const text = await aiCall("Kamu tutor kedokteran yang ringkas, interaktif, dan akurat. Jangan memakai markdown heading besar.", prompt, 600);
+    const history = prev.slice(-4).map((m) => `${m.role === "user" ? "U" : "A"}: ${String(m.text).slice(0, 300)}`).join("\n");
+    const prompt = `${ctx}${history ? `\n\nChat:\n${history}` : ""}\n\nU: ${msg}\nJawab singkat (maks 120 kata).`;
+    const text = await aiCall("Tutor kedokteran. Jawab singkat, akurat, bahasa Indonesia. Tanpa heading besar.", prompt, 350, "chat");
     const clean = String(text || "").trim();
     if (!clean) throw new Error("Balasan AI kosong.");
     aiExplainCache[key] = [...aiExplainThreadOf(qid), { role: "assistant", text: clean }].slice(-20);

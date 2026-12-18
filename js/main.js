@@ -463,7 +463,7 @@ function toggleKbdHelpModal(forceClose) {
       </div>
       <div class="kbdModalList">
         <div class="kbdModalRow"><span><kbd>1</kbd>–<kbd>5</kbd> / <kbd>A</kbd>–<kbd>E</kbd></span><span>Pilih jawaban</span></div>
-        <div class="kbdModalRow"><span><kbd>Klik kanan</kbd> / <kbd>×</kbd></span><span>Coret opsi (eliminasi)</span></div>
+        <div class="kbdModalRow"><span><kbd>Tahan klik</kbd> / <kbd>Shift</kbd>+<kbd>1–5</kbd>/<kbd>A–E</kbd></span><span>Coret opsi (eliminasi)</span></div>
         <div class="kbdModalRow"><span><kbd>←</kbd> <kbd>→</kbd></span><span>Navigasi CBT &amp; Soal Rusak</span></div>
         <div class="kbdModalRow"><span><kbd>F</kbd></span><span>Tandai ragu-ragu (CBT)</span></div>
         <div class="kbdModalRow"><span><kbd>Enter</kbd></span><span>Lanjut soal (Tentamen)</span></div>
@@ -480,43 +480,50 @@ function toggleKbdHelpModal(forceClose) {
   trapModalFocus(dialog || bd, closeBtn);
 }
 
-app.addEventListener("click", (e) => {
-  const sb = e.target && e.target.closest ? e.target.closest(".optStrikeBtn") : null;
-  if (!sb) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const qId = sb.dataset.strikeQid;
-  const letter = sb.dataset.strikeLetter;
-  const struck = toggleOptEliminated(qId, letter);
-  const row = sb.closest(".optRow");
-  const opt = row ? row.querySelector(".option") : sb.closest(".option");
+function toggleOptionStrike(opt) {
+  if (!opt || opt.classList.contains("locked")) return;
+  const row = opt.closest(".optRow");
+  const struck = toggleOptEliminated(opt.dataset.qid, opt.dataset.letter);
   if (row) row.classList.toggle("eliminated", struck);
-  if (opt) opt.classList.toggle("eliminated", struck);
-  sb.setAttribute("aria-pressed", String(struck));
-  sb.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
+  opt.classList.toggle("eliminated", struck);
+}
+
+// Klik-tahan opsi untuk coret/eliminasi (pengganti tombol ×)
+let holdStrikeTimer = null, holdStrikeStart = null, holdStrikeOpt = null;
+const clearHoldStrike = () => { if (holdStrikeTimer) { clearTimeout(holdStrikeTimer); holdStrikeTimer = null; } holdStrikeStart = null; holdStrikeOpt = null; };
+app.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
+  if (!opt || opt.classList.contains("locked")) return;
+  clearHoldStrike();
+  holdStrikeStart = { x: e.clientX, y: e.clientY };
+  holdStrikeOpt = opt;
+  holdStrikeTimer = setTimeout(() => {
+    opt.dataset.justHeld = "1";
+    toggleOptionStrike(opt);
+    clearHoldStrike();
+  }, 420);
+});
+app.addEventListener("pointermove", (e) => {
+  if (!holdStrikeStart) return;
+  if (Math.hypot(e.clientX - holdStrikeStart.x, e.clientY - holdStrikeStart.y) > 8) clearHoldStrike();
+});
+app.addEventListener("pointerup", clearHoldStrike);
+app.addEventListener("pointercancel", clearHoldStrike);
+app.addEventListener("click", (e) => {
+  const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
+  if (opt && opt.dataset.justHeld) {
+    delete opt.dataset.justHeld;
+    e.preventDefault();
+    e.stopPropagation();
+  }
 }, true);
 
 app.addEventListener("contextmenu", (e) => {
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (!opt || opt.classList.contains("locked")) return;
-  const row = opt.closest(".optRow");
-  const strikeBtn = (row || opt).querySelector(".optStrikeBtn");
-  if (!strikeBtn) return;
   e.preventDefault();
-  const struck = toggleOptEliminated(opt.dataset.qid, opt.dataset.letter);
-  if (row) row.classList.toggle("eliminated", struck);
-  opt.classList.toggle("eliminated", struck);
-  strikeBtn.setAttribute("aria-pressed", String(struck));
-  strikeBtn.title = struck ? "Batal coret opsi" : "Coret opsi (eliminasi)";
-});
-
-app.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" && e.key !== " ") return;
-  const sb = e.target && e.target.closest ? e.target.closest(".optStrikeBtn") : null;
-  if (!sb) return;
-  e.preventDefault();
-  e.stopPropagation();
-  sb.click();
+  toggleOptionStrike(opt);
 });
 
 app.addEventListener("submit", (e) => {
@@ -555,7 +562,7 @@ document.addEventListener("keydown", (e) => {
       if (e.key === "ArrowLeft") { const b = app.querySelector('[data-broken-nav="-1"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
       if (e.key === "ArrowRight") { const b = app.querySelector('[data-broken-nav="1"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
     }
-    const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
+    const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", "!": "A", "@": "B", "#": "C", "$": "D", "%": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
     const letter = idxMap[(e.key || "").toLowerCase()];
     if (letter) {
       const findOpt = (c) => {
@@ -571,7 +578,10 @@ document.addEventListener("keydown", (e) => {
         return r.bottom > 80 && findOpt(c);
       }) || cards.find(c => findOpt(c));
       const opt = targetCard && findOpt(targetCard);
-      if (opt) opt.click();
+      if (opt) {
+        if (e.shiftKey) { e.preventDefault(); toggleOptionStrike(opt); }
+        else opt.click();
+      }
     }
     return;
   }
@@ -644,9 +654,19 @@ document.addEventListener("click", (e) => {
     }
     return;
   }
+  const aiOpenBtn = e.target.closest?.("[data-ai-open]");
+  if (aiOpenBtn && typeof openAiChat === "function") {
+    openAiChat(aiOpenBtn.dataset.aiOpen);
+    return;
+  }
+  const aiSuggestBtn = e.target.closest?.("[data-ai-suggest]");
+  if (aiSuggestBtn && typeof sendAiChat === "function") {
+    sendAiChat(aiSuggestBtn.dataset.aiSuggest, aiSuggestBtn.textContent.trim());
+    return;
+  }
   const aiBtn = e.target.closest?.("[data-ai-explain]");
-  if (aiBtn && typeof askAiExplain === "function") {
-    askAiExplain(aiBtn.dataset.aiExplain);
+  if (aiBtn && typeof openAiChat === "function") {
+    openAiChat(aiBtn.dataset.aiExplain);
     return;
   }
   const confBtn = e.target.closest?.("[data-conf-idx]");

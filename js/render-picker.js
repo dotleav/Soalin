@@ -182,12 +182,13 @@ function renderCustomCard() {
       ${head}
       ${tagBar}
       ${list}
-      <input type="file" id="customInput" accept=".docx,.pdf,.csv" multiple hidden>
+      <p class="dropGuide">Masukan soal.docx yang <strong>sudah</strong> sesuai template</p>
+      <input type="file" id="customInput" accept=".docx,.pdf,.csv,.zip" multiple hidden>
       <label class="dropZone" for="customInput">
         <span class="dropIcon">${svgIcon("document")}</span>
         <span class="dropTitle">Tambah kuis custom disini</span>
         <span class="dropSub">Drag &amp; drop</span>
-        <span class="dropFormats"><code>.docx</code><code>.pdf</code><code>.csv</code></span>
+        <span class="dropFormats"><code>.docx</code><code>.pdf</code><code>.csv</code><code>.zip</code></span>
       </label>
       ${renderUploadPanel()}
       <a class="templateLink" href="https://drive.google.com/drive/folders/1WSxodjrD3jGzQKj0DBROVTUo7I5iBAun?usp=sharing" target="_blank" rel="noopener">Download template disini</a>

@@ -22,7 +22,14 @@ exports.cleanupRooms = onSchedule("every 60 minutes", async () => {
 // ── AI proxy ke Classai Router (OpenAI-compatible) ──────────────────────
 const CLASSAI_KEY = defineSecret("CLASSAI_KEY");
 const CLASSAI_URL = "https://router.classai.id/v1/chat/completions";
-const AI_MODEL = "claude-haiku-5.5"; // ganti kalau mau model lain, mis. claude-sonnet-5.5
+const DEFAULT_TASK = "chat";
+const TASK_MODELS = {
+  chat:     "claude-haiku-4.5",
+  explain:  "claude-haiku-4.5",
+  grade:    "claude-haiku-4.5",
+  recon:    "claude-sonnet-5.5",
+  generate: "claude-sonnet-5.5",
+};
 const ALLOWED_ORIGINS = ["https://dotleav.github.io", "https://soalin.onrender.com", "https://soalin-abcd.onrender.com", "http://localhost:8000", "http://127.0.0.1:8000", "http://localhost:3000", "http://localhost:5500", "http://127.0.0.1:5500"];
 const MAX_INPUT_CHARS = 60000;
 const MAX_OUTPUT_TOKENS = 8000;
@@ -46,7 +53,7 @@ exports.aiChat = onRequest(
 
     try {
       const payload = {
-        model: AI_MODEL,
+        model: (TASK_MODELS[req.body?.task] || TASK_MODELS[DEFAULT_TASK]),
         messages: [
           ...(system ? [{ role: "system", content: system }] : []),
           { role: "user", content: user },

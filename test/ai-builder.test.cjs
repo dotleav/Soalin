@@ -41,7 +41,7 @@ test("kelompok soal tidak melebihi batas soal maupun karakter", () => {
   const api = load(async () => "");
   const blocks = Array.from({ length: 20 }, (_, i) => ({ no: i + 1, lines: [`${i + 1}. ${"x".repeat(50)}`] }));
   const groups = api.groupBlocks(blocks);
-  assert.ok(groups.every((g) => g.length <= 8));
+  assert.ok(groups.every((g) => g.length <= 12));
   assert.equal(groups.flat().length, 20);
 });
 
@@ -68,7 +68,7 @@ test("rekonstruksi: semua nomor kembali; yang gagal diulang; yang tetap gagal ja
   const api = load(stub);
   const res = await api.reconRun({ lines }, () => {});
 
-  assert.ok(calls.every((c) => c.length <= 8), "tiap panggilan maksimal 8 soal");
+  assert.ok(calls.every((c) => c.length <= 12), "tiap panggilan maksimal 12 soal");
   const got = [...new Set([...res.soal, ...res.isian].map((s) => Number(s.no)))].sort((a, b) => a - b);
   assert.deepEqual(got, Array.from({ length: 12 }, (_, i) => i + 1));
   assert.equal(res.leftover, 1);

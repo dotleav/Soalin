@@ -14,11 +14,11 @@ const DOCX_NS = {
 const IMG_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", webp: "image/webp", svg: "image/svg+xml" };
 
 // Pembaca zip minimal: baca central directory, inflate hanya file yang diminta.
-async function openZip(buf) {
+async function openZipEntries(buf) {
   const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
   let e = u8.length - 22;
   while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error("Bukan file .docx yang valid (zip rusak).");
+  if (e < 0) throw new Error("File zip tidak valid atau rusak.");
   const entries = new Map();
   for (let n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true); n > 0; n--) {
     const nameLen = dv.getUint16(p + 28, true);
@@ -27,7 +27,7 @@ async function openZip(buf) {
     });
     p += 46 + nameLen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
   }
-  return async (name) => {
+  const read = async (name) => {
     const f = entries.get(name);
     if (!f) return null;
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
@@ -36,6 +36,32 @@ async function openZip(buf) {
     const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   };
+  return { list: () => [...entries.keys()], read };
+}
+
+async function openZip(buf) {
+  return (await openZipEntries(buf)).read;
+}
+
+// Parse "Sumber: Materi 1 (1, 2, 3, 4) ; Materi 2 (1-4)" -> [{ name, pages: [1,2,3,4] }]
+function parseSumberRefs(raw) {
+  const out = [];
+  for (const part of String(raw || "").split(";")) {
+    const m = part.trim().match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    if (!m) continue;
+    const name = m[1].replace(/\.pdf$/i, "").trim();
+    const pages = [];
+    for (const tok of m[2].split(",")) {
+      const r = tok.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+      if (!r) continue;
+      const a = Number(r[1]), b = r[2] ? Number(r[2]) : a;
+      if (!a || !b || Math.abs(b - a) > 100) continue;
+      const step = a <= b ? 1 : -1;
+      for (let p = a; step > 0 ? p <= b : p >= b; p += step) pages.push(p);
+    }
+    if (name && pages.length) out.push({ name, pages });
+  }
+  return out;
 }
 
 // Crop → flip → rotasi, urutan yang sama (canvas).
@@ -157,7 +183,7 @@ async function convertDocx(buf) {
   const flat = (bl) => bl.flatMap((b) => (b.tbl ? b.tbl.flat().flatMap(flat) : [b]));
   const paraLines = (b) => b.skip ? [] : b.segs
     .map((s, i) => ({ text: s.text.trim(), images: s.imgs.filter((k) => blobs[k]), isHeading: b.heading, isListItem: b.ordered && i === 0 }))
-    .filter((l) => (l.text || l.images.length) && !/^Sumber\s*:/i.test(l.text)); // baris "Sumber:" (rujukan hal. PPT) diabaikan
+    .filter((l) => l.text || l.images.length);
 
   // ── Tabel opsi gambar (5 kolom A–E): baris 1 = huruf, baris 2 = gambar tiap opsi, baris 3 = {penjelasan} ──
   const OPT_LETTERS = ["A", "B", "C", "D", "E"];
@@ -229,7 +255,7 @@ async function convertDocx(buf) {
     let current = null, pendingId = null, currentCategory = "", mode = null, pendingOpt = null;
     const questionStart = /^(\d+)[.)]\s*(.*)$/, idLine = /^ID\s*:\s*(.+)$/i, optionLine = /^([A-Ea-e])[.)]\s*(.*)$/;
     const answerLine = /^(?:Kunci\s*Jawaban|Jawaban\s*Kunci|Kunci|Jawaban)\s*:?\s*([A-Ea-e])\b.*$/i;
-    const explanationLine = /^(?:Gambar\s+)?Penjelasan\s*:?\s*(.*)$/i, categoryLine = /^Kategori\s*:\s*(.+)$/i;
+    const explanationLine = /^(?:Gambar\s+)?Penjelasan\s*:?\s*(.*)$/i, categoryLine = /^Kategori\s*:\s*(.+)$/i, sumberLine = /^Sumber\s*:\s*(.+)$/i;
     const startQuestion = (rawText, images) => {
       if (current) questions.push(finishHighlightQuestion(current));
       const inline = splitInlineQuestion(rawText);
@@ -237,7 +263,7 @@ async function convertDocx(buf) {
         id: pendingId || `Q${questions.length + 1}`, category: currentCategory,
         question: inline ? inline.question : rawText, questionImages: [...images],
         options: inline ? inline.options : {}, optionExplanations: inline ? inline.optionExplanations : {}, answer: inline ? inline.answer : "",
-        explanation: "", explanationImages: [], isBroken: false,
+        explanation: "", explanationImages: [], sources: [], isBroken: false,
       };
       pendingId = null;
       mode = inline ? "answer" : "question";
@@ -279,6 +305,12 @@ async function convertDocx(buf) {
       const qStart = text.match(questionStart);
       if (qStart) { startQuestion(qStart[2].trim(), images); continue; }
       if (!current) continue;
+      const srcMatch = text.match(sumberLine);
+      if (srcMatch) {
+        current.sources.push(...parseSumberRefs(srcMatch[1]));
+        mode = "source";
+        continue;
+      }
       const optMatch = text.match(optionLine), ansMatch = text.match(answerLine), expMatch = text.match(explanationLine);
       if (optMatch) {
         const letter = optMatch[1].toUpperCase();

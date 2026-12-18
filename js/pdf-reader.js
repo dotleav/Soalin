@@ -235,3 +235,24 @@ async function pdfDocxReader(buf) {
     return media.get(name) || null;
   };
 }
+
+// Render halaman tertentu dari PDF ke Blob PNG (di-cache per dokumen agar cepat).
+async function openPdfRenderer(buf) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  const cache = new Map();
+  return async (pageNum, scale = 1.6) => {
+    const p = Math.floor(Number(pageNum));
+    if (p < 1 || p > doc.numPages) return null;
+    if (cache.has(p)) return cache.get(p);
+    const page = await doc.getPage(p);
+    const vp = page.getViewport({ scale });
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(vp.width);
+    cv.height = Math.ceil(vp.height);
+    await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+    if (blob) cache.set(p, blob);
+    return blob;
+  };
+}

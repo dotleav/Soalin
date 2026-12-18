@@ -51,3 +51,16 @@ test("tabel isian dengan 2 kolom tidak membuat konversi gagal", () => {
   assert.equal(r.length, 1);
   assert.equal(r[0].question, "Apa itu sindrom X?");
 });
+
+test("parseSumberRefs mengurai beberapa PDF dan rentang halaman", () => {
+  const vm = require("node:vm");
+  const cvSrc = fs.readFileSync(path.join(__dirname, "..", "js", "convert.js"), "utf8");
+  const at = cvSrc.indexOf("function parseSumberRefs(");
+  const to = cvSrc.indexOf("\n}\n", at) + 3;
+  const parseSumberRefs = vm.runInNewContext(cvSrc.slice(at, to) + "\nparseSumberRefs");
+  const res = JSON.parse(JSON.stringify(parseSumberRefs("Materi 1 (1, 2, 3, 4) ; Materi 2 (1-4)")));
+  assert.deepEqual(res, [
+    { name: "Materi 1", pages: [1, 2, 3, 4] },
+    { name: "Materi 2", pages: [1, 2, 3, 4] },
+  ]);
+});

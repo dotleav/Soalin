@@ -198,7 +198,7 @@ function formatAiTextHtml(text) {
 }
 
 function aiExplainBoxHtml(qid) {
-  if (typeof askAiExplain !== "function" || (typeof mpScreen !== "undefined" && mpScreen)) return "";
+  if ((typeof openAiChat !== "function" && typeof askAiExplain !== "function") || (typeof mpScreen !== "undefined" && mpScreen)) return "";
   const busy = typeof aiExplainBusy !== "undefined" && aiExplainBusy.has(qid);
   const key = typeof aiExplainKey === "function" ? aiExplainKey(qid) : qid;
   const err = (typeof aiExplainErrors !== "undefined" && aiExplainErrors[key]) || "";
@@ -207,17 +207,22 @@ function aiExplainBoxHtml(qid) {
     const single = aiExplainOf(qid);
     if (single) thread = [{ role: "assistant", text: single }];
   }
+  const isOpen = thread.length > 0 || (typeof aiChatOpen !== "undefined" && aiChatOpen.has(qid));
   const errHtml = err ? `<div class="aiChatErr">${escapeHtml(err)}</div>` : "";
-  if (!thread.length) {
+  if (!isOpen) {
     return `
       <div class="aiExplainWrap">
-        <button type="button" class="aiExplainBtn" data-ai-explain="${escapeAttr(qid)}"${busy ? " disabled" : ""}>
-          ${svgIcon("sparkle")} ${busy ? "Menjelaskan…" : "Tanya AI"}
+        <button type="button" class="aiExplainBtn" data-ai-open="${escapeAttr(qid)}"${busy ? " disabled" : ""}>
+          ${svgIcon("sparkle")} Tanya AI
         </button>
         ${errHtml}
       </div>
     `;
   }
+  const suggestText = typeof AI_SUGGEST_EXPLAIN === "string" ? AI_SUGGEST_EXPLAIN : "Jelaskan pertanyaan ini";
+  const suggestHtml = !thread.length && !busy
+    ? `<div class="aiChatSuggest"><button type="button" class="aiChatSuggestBtn" data-ai-suggest="${escapeAttr(qid)}">${escapeHtml(suggestText)}</button></div>`
+    : "";
   const msgsHtml = thread.map((m) => m.role === "user"
     ? `<div class="aiChatBubble user">${escapeHtml(m.text)}</div>`
     : `<div class="aiChatBubble assistant">${formatAiTextHtml(m.text)}</div>`
@@ -226,13 +231,14 @@ function aiExplainBoxHtml(qid) {
     <div class="aiExplainWrap">
       <div class="aiExplainBox">
         <div class="tag">${svgIcon("sparkle")} Tanya AI</div>
+        ${suggestHtml}
         <div class="aiChatMsgs">
           ${msgsHtml}
           ${busy ? `<div class="aiChatTyping">Menjelaskan…</div>` : ""}
         </div>
         ${errHtml}
         <form class="aiChatForm" data-ai-chat-qid="${escapeAttr(qid)}">
-          <input type="text" class="aiChatInput" placeholder="Tanya lanjutan tentang soal ini…" autocomplete="off"${busy ? " disabled" : ""}>
+          <input type="text" class="aiChatInput" placeholder="Tanya apa saja tentang soal ini…" autocomplete="off"${busy ? " disabled" : ""}>
           <button type="submit" class="aiChatSendBtn"${busy ? " disabled" : ""}>${busy ? "…" : "Kirim"}</button>
         </form>
       </div>
@@ -298,7 +304,6 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
           </span>
           ${icon}
         </button>
-        ${canStrike ? `<button type="button" class="optStrikeBtn" data-strike-qid="${escapeAttr(cardId)}" data-strike-letter="${escapeAttr(letter)}" title="${struck ? "Batal coret opsi" : "Coret opsi (eliminasi)"}" aria-label="${struck ? "Batal coret opsi" : "Coret opsi"} ${escapeAttr(letter)}" aria-pressed="${struck}">×</button>` : ""}
       </div>
     `;
   }).join("");

@@ -113,7 +113,7 @@ test("renderQuestionCard mendukung eliminasi opsi di semua mode (Latihan, Tentam
   // 1. Latihan: aktif sebelum jawab, nonaktif setelah jawab
   ctx.quizMode = "biasa";
   const latOpen = ctx.renderQuestionCard(q, 1, null, true);
-  assert.ok(latOpen.includes("optStrikeBtn"));
+  assert.ok(!latOpen.includes("optStrikeBtn"));
   assert.ok(latOpen.includes("eliminated"));
   const latDone = ctx.renderQuestionCard(q, 1, "A", true);
   assert.ok(!latDone.includes("optStrikeBtn"));
@@ -121,7 +121,7 @@ test("renderQuestionCard mendukung eliminasi opsi di semua mode (Latihan, Tentam
   // 2. Tentamen reguler: aktif saat answering, nonaktif saat locked / done
   ctx.quizMode = "tentamen";
   ctx.tentamenState = "running";
-  assert.ok(ctx.renderQuestionCard(q, 1, null, false, { lock: false }).includes("optStrikeBtn"));
+  assert.ok(!ctx.renderQuestionCard(q, 1, null, false, { lock: false }).includes("optStrikeBtn"));
   assert.ok(!ctx.renderQuestionCard(q, 1, null, true, { lock: true }).includes("optStrikeBtn"));
   ctx.tentamenState = "done";
   assert.ok(!ctx.renderQuestionCard(q, 1, "A", true, { lock: true }).includes("optStrikeBtn"));
@@ -129,7 +129,7 @@ test("renderQuestionCard mendukung eliminasi opsi di semua mode (Latihan, Tentam
   // 3. CBT: aktif meski sudah memilih jawaban (free: true), nonaktif saat lock: true
   ctx.tentamenState = "running";
   ctx.cbtActive = () => true;
-  assert.ok(ctx.renderQuestionCard(q, 1, "A", false, { free: true, lock: false }).includes("optStrikeBtn"));
+  assert.ok(!ctx.renderQuestionCard(q, 1, "A", false, { free: true, lock: false }).includes("optStrikeBtn"));
   assert.ok(!ctx.renderQuestionCard(q, 1, "A", false, { free: false, lock: true }).includes("optStrikeBtn"));
 
   // 4. Multiplayer (tanpa q.id sekalipun tetap dapat cardId fallback & optStrikeBtn)
@@ -138,8 +138,8 @@ test("renderQuestionCard mendukung eliminasi opsi di semua mode (Latihan, Tentam
   ctx.mpScreen = "room";
   const qMp = { question: "Soal Mabar?", options: { A: "A1", B: "B1" } };
   const mpOpen = ctx.renderQuestionCard(qMp, 1, undefined, false, { free: false, lock: false });
-  assert.ok(mpOpen.includes("optStrikeBtn"));
-  assert.ok(mpOpen.includes('data-strike-qid="__q_1"'));
+  assert.ok(!mpOpen.includes("optStrikeBtn"));
+  assert.ok(mpOpen.includes('data-qid="__q_1"'));
   assert.ok(!ctx.renderQuestionCard(qMp, 1, "A", false, { free: false, lock: false }).includes("optStrikeBtn"));
   assert.ok(!ctx.renderQuestionCard(qMp, 1, undefined, false, { free: false, lock: true }).includes("optStrikeBtn"));
 });
@@ -189,4 +189,34 @@ test("aiExplainBoxHtml menampilkan riwayat chat dan form tanya lanjutan", () => 
   assert.ok(html.includes("aiChatBubble user"));
   assert.ok(html.includes("Kenapa bukan B?"));
   assert.ok(html.includes("<strong>A benar</strong>"));
+});
+
+test("aiExplainBoxHtml tombol Tanya AI hanya membuka chat dengan suggestion prompt Jelaskan pertanyaan ini", () => {
+  const cardsSrc = fs.readFileSync(path.join(root, "js/render-cards.js"), "utf8");
+  const openSet = new Set();
+  const ctx = {
+    escapeHtml: (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+    escapeAttr: (x) => String(x ?? ""),
+    svgIcon: () => "",
+    mpScreen: null,
+    AI_SUGGEST_EXPLAIN: "Jelaskan pertanyaan ini",
+    aiExplainBusy: new Set(),
+    aiChatOpen: openSet,
+    aiExplainErrors: {},
+    aiExplainKey: (id) => `pkg::${id}`,
+    openAiChat: () => {},
+    aiExplainThreadOf: () => [],
+  };
+  vm.createContext(ctx);
+  vm.runInContext(cardsSrc, ctx);
+
+  const closedHtml = ctx.aiExplainBoxHtml("Q2");
+  assert.ok(closedHtml.includes('data-ai-open="Q2"'));
+  assert.ok(!closedHtml.includes("aiChatForm"));
+
+  openSet.add("Q2");
+  const openHtml = ctx.aiExplainBoxHtml("Q2");
+  assert.ok(openHtml.includes("aiChatForm"));
+  assert.ok(openHtml.includes('data-ai-suggest="Q2"'));
+  assert.ok(openHtml.includes("Jelaskan pertanyaan ini"));
 });

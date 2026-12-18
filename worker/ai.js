@@ -1,5 +1,14 @@
 const CLASSAI_URL = "https://router.classai.id/v1/chat/completions";
-const AI_MODEL = "claude-haiku-5.5";
+const DEFAULT_TASK = "chat";
+const TASK_CONFIG = {
+  // Hemat maksimal untuk chat tanya AI & grading isian
+  chat:     { model: "claude-haiku-4.5",  maxTokens: 1000,  timeoutMs: 30000, temperature: 0.2, maxInputChars: 12000 },
+  explain:  { model: "claude-haiku-4.5",  maxTokens: 1000,  timeoutMs: 30000, temperature: 0.2, maxInputChars: 12000 },
+  grade:    { model: "claude-haiku-4.5",  maxTokens: 350,   timeoutMs: 30000, temperature: 0.1, maxInputChars: 8000 },
+  // Kualitas maksimal untuk rekonstruksi & pembuatan soal (token lega)
+  recon:    { model: "claude-sonnet-5.5", maxTokens: 16000, timeoutMs: 90000, temperature: 0.2, maxInputChars: 100000 },
+  generate: { model: "claude-sonnet-5.5", maxTokens: 16000, timeoutMs: 90000, temperature: 0.2, maxInputChars: 100000 },
+};
 const BANK_RAW_BASE = "https://raw.githubusercontent.com/dotleav/soalin-bank/main/";
 const ALLOWED = [
   "https://dotleav.github.io",
@@ -77,14 +86,14 @@ async function handleBankProxy(subpath, env, cors) {
   });
 }
 
-async function callClassaiWithRetry(apiKey, payload) {
+async function callClassaiWithRetry(apiKey, payload, timeoutMs = 45000) {
   let lastRes = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await fetch(CLASSAI_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     lastRes = r;
     if (r.ok || (r.status !== 429 && r.status < 500) || attempt === 1) return r;
@@ -114,7 +123,13 @@ export default {
       return handleBankProxy(subpath, env, cors);
     }
 
-    if (req.method === "GET") return json({ ok: true, model: AI_MODEL });
+    if (req.method === "GET") {
+      return json({
+        ok: true,
+        model: TASK_CONFIG[DEFAULT_TASK].model,
+        models: Object.fromEntries(Object.entries(TASK_CONFIG).map(([k, v]) => [k, v.model])),
+      });
+    }
     if (origin && !ALLOWED.includes(origin)) return json({ error: "Origin tidak diizinkan." }, 403);
     if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
 
@@ -127,19 +142,28 @@ export default {
     }
     if (!env.CLASSAI_KEY) return json({ error: "Konfigurasi kunci AI di server belum lengkap." }, 500);
 
-    const { system = "", user = "", maxTokens = 4000, stream = false } = await req.json().catch(() => ({}));
-    if (typeof user !== "string" || !user.trim() || user.length > 60000 || typeof system !== "string") {
+    const { system = "", user = "", maxTokens, task = DEFAULT_TASK, stream = false } = await req.json().catch(() => ({}));
+    const taskKey = typeof task === "string" && Object.prototype.hasOwnProperty.call(TASK_CONFIG, task) ? task : DEFAULT_TASK;
+    const cfg = TASK_CONFIG[taskKey];
+
+    if (typeof user !== "string" || !user.trim() || user.length > cfg.maxInputChars || typeof system !== "string") {
       return json({ error: "Input tidak valid atau terlalu panjang." }, 400);
     }
 
+    const reqMaxTokens = Math.max(1, Math.min(Math.floor(Number(maxTokens)) || cfg.maxTokens, cfg.maxTokens));
+
     try {
-      const r = await callClassaiWithRetry(env.CLASSAI_KEY, {
-        model: AI_MODEL,
-        messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: user }],
-        max_tokens: Math.max(1, Math.min(Math.floor(Number(maxTokens)) || 4000, 8000)),
-        temperature: 0.2,
-        ...(stream ? { stream: true } : {}),
-      });
+      const r = await callClassaiWithRetry(
+        env.CLASSAI_KEY,
+        {
+          model: cfg.model,
+          messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: user }],
+          max_tokens: reqMaxTokens,
+          temperature: cfg.temperature,
+          ...(stream ? { stream: true } : {}),
+        },
+        cfg.timeoutMs
+      );
       if (stream && r.ok && r.body) {
         return new Response(r.body, {
           status: 200,

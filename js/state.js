@@ -225,19 +225,83 @@ async function loadCustomFull(recId) {
 }
 
 // Pilih/seret satu atau beberapa file → konversi → simpan sebagai kuis baru (tidak menimpa kuis lain).
+const normPdfKey = (s) => String(s || "").replace(/^.*\//, "").replace(/\.pdf$/i, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+async function convertZipBundle(buf, onProgress) {
+  const z = await openZipEntries(buf);
+  const paths = z.list().filter((p) => p && !p.endsWith("/") && !/(^|\/)__MACOSX\//.test(p) && !/(^|\/)\./.test(p));
+  const docxPath = paths.find((p) => /\.docx$/i.test(p));
+  const pdfPaths = paths.filter((p) => /\.pdf$/i.test(p));
+  const soalPath = docxPath || pdfPaths[0];
+  if (!soalPath) throw new Error("File .zip harus berisi minimal satu file soal (.docx atau .pdf).");
+  const soalBytes = await z.read(soalPath);
+  const result = await convertDocx(soalBytes.buffer.slice(soalBytes.byteOffset, soalBytes.byteOffset + soalBytes.byteLength));
+  const pdfMap = new Map(pdfPaths.filter((p) => p !== soalPath).map((p) => [normPdfKey(p), p]));
+  if (pdfMap.size && result.questions.some((q) => q.sources && q.sources.length)) {
+    const renderers = new Map();
+    const blobIdxCache = new Map();
+    const getRenderer = async (key) => {
+      let path = pdfMap.get(key);
+      if (!path) {
+        const slug = key.replace(/[^a-z0-9]/g, "");
+        for (const [k, p] of pdfMap) {
+          const ks = k.replace(/[^a-z0-9]/g, "");
+          if (ks === slug || (slug && ks.includes(slug)) || (ks && slug.includes(ks))) { path = p; break; }
+        }
+      }
+      if (!path) return null;
+      if (!renderers.has(path)) {
+        const raw = await z.read(path);
+        renderers.set(path, { path, render: await openPdfRenderer(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) });
+      }
+      return renderers.get(path);
+    };
+    let rendered = 0;
+    for (const q of result.questions) {
+      if (!q.sources || !q.sources.length) continue;
+      for (const ref of q.sources) {
+        const entry = await getRenderer(normPdfKey(ref.name));
+        if (!entry) continue;
+        for (const p of ref.pages) {
+          const ck = `${entry.path}::${p}`;
+          let idx = blobIdxCache.get(ck);
+          if (idx === undefined) {
+            if (onProgress) onProgress(`Merender halaman ${p} (${ref.name})…`);
+            const blob = await entry.render(p);
+            if (!blob) continue;
+            idx = result.blobs.length;
+            result.blobs.push(blob);
+            blobIdxCache.set(ck, idx);
+            rendered++;
+          }
+          q.explanationImages.push(idx);
+        }
+      }
+    }
+    result.stats.images += rendered;
+  }
+  for (const q of result.questions) delete q.sources;
+  return result;
+}
+
 async function handleDocx(fileList) {
-  const files = [...fileList].filter((f) => /\.(docx|pdf|csv)$/i.test(f.name));
+  const files = [...fileList].filter((f) => /\.(docx|pdf|csv|zip)$/i.test(f.name));
   pickerOpen = true; // pesan (proses/gagal) harus kelihatan walau lagi di tengah kuis
-  if (!files.length) { dropMsg = "[warn] Pilih file Word (.docx), PDF (.pdf), atau CSV (.csv)."; render(); return; }
+  if (!files.length) { dropMsg = "[warn] Pilih file Word (.docx), PDF (.pdf), CSV (.csv), atau ZIP (.zip)."; render(); return; }
   const msgs = [];
   let last = null;
   for (const file of files) {
     dropMsg = [...msgs, `[wait] Mengonversi ${file.name}…`].join("\n");
     render();
     try {
-      const { questions, blobs, stats } = /\.csv$/i.test(file.name) ? parseCsvQuestions(await file.text()) : await convertDocx(await file.arrayBuffer());
+      const { questions, blobs, stats } = /\.csv$/i.test(file.name)
+        ? parseCsvQuestions(await file.text())
+        : /\.zip$/i.test(file.name)
+          ? await convertZipBundle(await file.arrayBuffer(), (m) => { dropMsg = [...msgs, `[wait] ${m}`].join("\n"); render(); })
+          : await convertDocx(await file.arrayBuffer());
       if (!stats.normal && !stats.rusak && !stats.isian) throw new Error("Tidak ada soal terdeteksi. Format: 1. Soal / A. … E. / Kunci: X / {penjelasan}");
-      const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: file.name.replace(/\.(docx|pdf|csv)$/i, ""), questions, blobs, savedAt: Date.now() };
+      for (const q of questions) delete q.sources;
+      const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: file.name.replace(/\.(docx|pdf|csv|zip)$/i, ""), questions, blobs, savedAt: Date.now() };
       let saved = true;
       await idb("readwrite", (st) => st.put(rec, "cq:" + rec.id)).catch(() => { saved = false; });
       customQuizzes.unshift({ ...customMeta(rec, "cq:" + rec.id), transient: !saved });
