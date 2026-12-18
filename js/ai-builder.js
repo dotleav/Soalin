@@ -720,16 +720,20 @@ function renderUploadPanel() {
         <button class="resetBtn customDelBtn" data-ai="del" data-id="${escapeAttr(u.id)}" title="Hapus">${svgIcon("trash")}</button>
       </div>`).join("");
   return `
-      <p class="dropGuide">Masukan soal atau materi yang <strong>belum</strong> sesuai template</p>
-      <input type="file" id="docxInput" accept=".docx,.pdf" multiple hidden>
-      <label class="dropZone aiDropZone" for="docxInput" data-drop="ai">
-        <span class="dropIcon">${svgIcon("sparkle")}</span>
-        <span class="dropTitle">Buat/perbaiki soal dengan AI disini</span>
-        <span class="dropSub">Drag &amp; drop</span>
-        <span class="dropFormats"><code>.docx</code><code>.pdf</code></span>
-      </label>
       ${rows ? `<div class="aiUploads">${rows}</div>` : ""}
       ${cur ? renderSpecPanel(cur) : ""}`;
+}
+
+function renderAiDropZone() {
+  return `
+        <input type="file" id="docxInput" accept=".docx,.pdf" multiple hidden>
+        <label class="dropZone aiDropZone" for="docxInput" data-drop="ai">
+          <span class="dropIcon">${svgIcon("sparkle")}</span>
+          <span class="dropTitle">Buat/perbaiki soal dengan AI disini</span>
+          <span class="dropSub">Drag &amp; drop</span>
+          <span class="dropFormats"><code>.docx</code><code>.pdf</code></span>
+          <span class="dropGuide">Masukan soal atau materi yang <strong>belum</strong> sesuai template</span>
+        </label>`;
 }
 
 function renderSpecPanel(u) {

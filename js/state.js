@@ -177,7 +177,7 @@ function prepareCustomQs(rec) {
   customUrls.forEach((u) => u && URL.revokeObjectURL(u));
   const urls = rec.blobs.map((b) => b && URL.createObjectURL(b));
   customUrls = urls;
-  const pick = (idxs) => idxs.map((i) => urls[i]);
+  const pick = (idxs) => (Array.isArray(idxs) ? idxs.map((i) => urls[i]) : []);
   const pickOpt = (o) => (o ? Object.fromEntries(Object.entries(o).map(([L, i]) => [L, urls[i]])) : undefined);
   return rec.questions.map((q) => ({ ...q, questionImages: pick(q.questionImages), explanationImages: pick(q.explanationImages), pdfExplanationImages: pick(q.pdfExplanationImages), optionImages: pickOpt(q.optionImages) }));
 }
