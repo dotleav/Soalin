@@ -179,7 +179,7 @@ function prepareCustomQs(rec) {
   customUrls = urls;
   const pick = (idxs) => idxs.map((i) => urls[i]);
   const pickOpt = (o) => (o ? Object.fromEntries(Object.entries(o).map(([L, i]) => [L, urls[i]])) : undefined);
-  return rec.questions.map((q) => ({ ...q, questionImages: pick(q.questionImages), explanationImages: pick(q.explanationImages), optionImages: pickOpt(q.optionImages) }));
+  return rec.questions.map((q) => ({ ...q, questionImages: pick(q.questionImages), explanationImages: pick(q.explanationImages), pdfExplanationImages: pick(q.pdfExplanationImages), optionImages: pickOpt(q.optionImages) }));
 }
 
 // Indeks kuis custom: ringan (tanpa soal & gambar), satu kunci. Boot hanya membaca ini;
@@ -259,9 +259,13 @@ async function convertZipBundle(buf, onProgress) {
     let rendered = 0;
     for (const q of result.questions) {
       if (!q.sources || !q.sources.length) continue;
+      const pdfNames = new Set(q.pdfSourceNames || []);
+      q.pdfExplanationImages = q.pdfExplanationImages || [];
       for (const ref of q.sources) {
         const entry = await getRenderer(normPdfKey(ref.name));
         if (!entry) continue;
+        const baseName = entry.path.replace(/^.*\//, "");
+        let anyAdded = false;
         for (const p of ref.pages) {
           const ck = `${entry.path}::${p}`;
           let idx = blobIdxCache.get(ck);
@@ -274,9 +278,12 @@ async function convertZipBundle(buf, onProgress) {
             blobIdxCache.set(ck, idx);
             rendered++;
           }
-          q.explanationImages.push(idx);
+          q.pdfExplanationImages.push(idx);
+          anyAdded = true;
         }
+        if (anyAdded && baseName) pdfNames.add(baseName);
       }
+      if (pdfNames.size) q.pdfSourceNames = [...pdfNames];
     }
     result.stats.images += rendered;
   }

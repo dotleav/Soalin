@@ -312,15 +312,28 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     ? `<div class="skipNote">${svgIcon("skip")} Soal ini dilewati${cbtActive() ? " (belum dijawab)" : " (waktu habis)"}</div>`
     : "";
 
-  // Card Penjelasan: tag & kolom Gambar Penjelasan hanya tampil kalau ada gambar penjelasan.
+  // Card Penjelasan: tulisan & gambar manual tampil dulu; halaman PDF muncul setelah klik tombol Show.
   const expImgs = q.explanationImages || [];
+  const pdfImgs = q.pdfExplanationImages || [];
   const hasExpImgs = expImgs.length > 0;
-  const hasGambarPenj = !!q.explanation || hasExpImgs;
+  const hasPdfImgs = pdfImgs.length > 0;
+  const pdfOpen = hasPdfImgs && typeof pdfMateriOpen !== "undefined" && pdfMateriOpen.has(cardId);
+  const pdfLabel = (q.pdfSourceNames && q.pdfSourceNames.length === 1) ? q.pdfSourceNames[0] : "Materi.pdf";
+  const pdfToggleHtml = hasPdfImgs ? `
+    <div class="pdfToggleWrap">
+      <button type="button" class="pdfToggleBtn" data-pdf-toggle="${escapeAttr(cardId)}" aria-expanded="${pdfOpen}">
+        ${svgIcon("document")} ${pdfOpen ? `Hide ${escapeHtml(pdfLabel)}` : `Show ${escapeHtml(pdfLabel)}`}
+      </button>
+    </div>
+    ${pdfOpen ? `<div class="pdfPages">${pdfImgs.map(src => cardImageHtml(src, "exImg", "halaman materi")).join("")}</div>` : ""}
+  ` : "";
+  const hasGambarPenj = !!q.explanation || hasExpImgs || hasPdfImgs;
   const explanationHtml = (showState && hasGambarPenj) ? `
     <div class="explanation">
-      ${hasExpImgs ? `<div class="tag">${svgIcon("image")} Gambar Penjelasan</div>` : ""}
+      ${(hasExpImgs || hasPdfImgs) ? `<div class="tag">${svgIcon("image")} Gambar Penjelasan</div>` : ""}
       ${q.explanation ? `<p>${escapeHtml(q.explanation)}</p>` : ""}
       ${expImgs.map(src => cardImageHtml(src, "exImg", "gambar penjelasan")).join("")}
+      ${pdfToggleHtml}
     </div>
   ` : "";
 

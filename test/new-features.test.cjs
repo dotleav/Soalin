@@ -220,3 +220,46 @@ test("aiExplainBoxHtml tombol Tanya AI hanya membuka chat dengan suggestion prom
   assert.ok(openHtml.includes('data-ai-suggest="Q2"'));
   assert.ok(openHtml.includes("Jelaskan pertanyaan ini"));
 });
+
+test("renderQuestionCard menyembunyikan halaman PDF di balik tombol Show Materi.pdf", () => {
+  const cardsSrc = fs.readFileSync(path.join(root, "js/render-cards.js"), "utf8");
+  const openSet = new Set();
+  const ctx = {
+    escapeHtml: (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+    escapeAttr: (x) => String(x ?? ""),
+    svgIcon: () => "",
+    zoomIconSvg: () => "",
+    cbtActive: () => false,
+    theme: "dark",
+    window: { _dkOn: () => false },
+    mpScreen: null,
+    pdfMateriOpen: openSet,
+    qNoteBoxHtml: () => "",
+    srsBarHtml: () => "",
+    aiExplainBoxHtml: () => "",
+    isOptEliminated: () => false,
+    eliminatedOpts: new Set(),
+  };
+  vm.createContext(ctx);
+  vm.runInContext(cardsSrc, ctx);
+  const q = {
+    id: "Q9",
+    question: "Soal test",
+    options: { A: "Opsi A" },
+    answer: "A",
+    explanation: "Catatan manual",
+    explanationImages: ["blob:manual"],
+    pdfExplanationImages: ["blob:pdf1", "blob:pdf2"],
+  };
+  const closed = ctx.renderQuestionCard(q, 1, "A", true, { lock: true });
+  assert.ok(closed.includes("Catatan manual"));
+  assert.ok(closed.includes("blob:manual"));
+  assert.ok(closed.includes("Show Materi.pdf"));
+  assert.ok(!closed.includes("blob:pdf1"));
+
+  openSet.add("Q9");
+  const opened = ctx.renderQuestionCard(q, 1, "A", true, { lock: true });
+  assert.ok(opened.includes("Hide Materi.pdf"));
+  assert.ok(opened.includes("blob:pdf1"));
+  assert.ok(opened.includes("blob:pdf2"));
+});

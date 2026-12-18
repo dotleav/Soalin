@@ -489,6 +489,7 @@ function toggleOptionStrike(opt) {
 }
 
 // Klik-tahan opsi untuk coret/eliminasi (pengganti tombol ×)
+const pdfMateriOpen = new Set();
 let holdStrikeTimer = null, holdStrikeStart = null, holdStrikeOpt = null;
 const clearHoldStrike = () => { if (holdStrikeTimer) { clearTimeout(holdStrikeTimer); holdStrikeTimer = null; } holdStrikeStart = null; holdStrikeOpt = null; };
 app.addEventListener("pointerdown", (e) => {
@@ -652,6 +653,14 @@ document.addEventListener("click", (e) => {
         }, 1500);
       }).catch(() => {});
     }
+    return;
+  }
+  const pdfToggleBtn = e.target.closest?.("[data-pdf-toggle]");
+  if (pdfToggleBtn) {
+    const id = pdfToggleBtn.dataset.pdfToggle;
+    if (pdfMateriOpen.has(id)) pdfMateriOpen.delete(id);
+    else pdfMateriOpen.add(id);
+    render();
     return;
   }
   const aiOpenBtn = e.target.closest?.("[data-ai-open]");
