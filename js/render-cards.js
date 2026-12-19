@@ -295,6 +295,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
 
     return `
       <div class="optRow${struck ? " eliminated" : ""}">
+        <div class="optSwipeBg" aria-hidden="true">${svgIcon("close")}</div>
         <button type="button" class="${cls}${locked}" data-qid="${escapeAttr(cardId)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
           <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : displayLetter}</span>
           <span class="optBody">

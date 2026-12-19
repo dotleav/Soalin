@@ -463,7 +463,8 @@ function toggleKbdHelpModal(forceClose) {
       </div>
       <div class="kbdModalList">
         <div class="kbdModalRow"><span><kbd>1</kbd>–<kbd>5</kbd> / <kbd>A</kbd>–<kbd>E</kbd></span><span>Pilih jawaban</span></div>
-        <div class="kbdModalRow"><span><kbd>Tahan klik</kbd> / <kbd>Shift</kbd>+<kbd>1–5</kbd>/<kbd>A–E</kbd></span><span>Coret opsi (eliminasi)</span></div>
+        <div class="kbdModalRow"><span><kbd>Shift</kbd>+<kbd>1–5</kbd> / <kbd>A–E</kbd></span><span>Coret opsi (eliminasi)</span></div>
+        <div class="kbdModalRow"><span><kbd>Geser kanan</kbd></span><span>Coret opsi di HP (tap batal)</span></div>
         <div class="kbdModalRow"><span><kbd>←</kbd> <kbd>→</kbd></span><span>Navigasi CBT &amp; Soal Rusak</span></div>
         <div class="kbdModalRow"><span><kbd>F</kbd></span><span>Tandai ragu-ragu (CBT)</span></div>
         <div class="kbdModalRow"><span><kbd>Enter</kbd></span><span>Lanjut soal (Tentamen)</span></div>
@@ -480,6 +481,16 @@ function toggleKbdHelpModal(forceClose) {
   trapModalFocus(dialog || bd, closeBtn);
 }
 
+function setOptionEliminated(opt, shouldEliminate) {
+  if (!opt || opt.classList.contains("locked")) return;
+  const qid = opt.dataset.qid, letter = opt.dataset.letter;
+  const current = isOptEliminated(qid, letter);
+  const struck = current === shouldEliminate ? current : toggleOptEliminated(qid, letter);
+  const row = opt.closest(".optRow");
+  if (row) row.classList.toggle("eliminated", struck);
+  opt.classList.toggle("eliminated", struck);
+}
+
 function toggleOptionStrike(opt) {
   if (!opt || opt.classList.contains("locked")) return;
   const row = opt.closest(".optRow");
@@ -488,63 +499,127 @@ function toggleOptionStrike(opt) {
   opt.classList.toggle("eliminated", struck);
 }
 
-// Klik-tahan opsi untuk coret/eliminasi (pengganti tombol ×)
+// Gestur geser kanan pada opsi untuk coret/eliminasi (gaya Spotify Add to Queue)
 const pdfMateriOpen = new Set();
-const HOLD_STRIKE_MS = 420;
-let holdStrikeTimer = null, holdStrikeStart = null, holdStrikeOpt = null, lastHoldStrikeAt = 0;
-const clearHoldStrike = () => {
-  if (holdStrikeTimer) { clearTimeout(holdStrikeTimer); holdStrikeTimer = null; }
-  if (holdStrikeOpt) { holdStrikeOpt.classList.remove("holding"); }
-  holdStrikeStart = null;
-  holdStrikeOpt = null;
-};
+const SWIPE_THRESHOLD_PX = 76;
+const SWIPE_MAX_PX = 116;
+let swipeState = null;
+let lastOptPointerType = "mouse";
+
+function finishSwipe(ev, cancelled) {
+  if (!swipeState) return;
+  if (ev && ev.pointerId !== undefined && ev.pointerId !== swipeState.id) return;
+  const st = swipeState;
+  swipeState = null;
+  if (st.lockedAxis !== "x") return;
+
+  const { opt, row, bg, dx } = st;
+  const crossed = !cancelled && dx >= SWIPE_THRESHOLD_PX;
+  opt.dataset.justSwiped = "1";
+  setTimeout(() => { delete opt.dataset.justSwiped; }, 400);
+
+  opt.classList.remove("swiping");
+  opt.classList.add("swipeBack");
+  opt.style.transform = "translateX(0)";
+  if (row) row.classList.remove("swipeReady");
+  if (bg) bg.style.opacity = "0";
+  setTimeout(() => {
+    opt.classList.remove("swipeBack");
+    opt.style.transform = "";
+    if (bg) {
+      bg.style.opacity = "";
+      const icon = bg.querySelector("svg");
+      if (icon) icon.style.transform = "";
+    }
+  }, 340);
+
+  if (crossed) {
+    setOptionEliminated(opt, true);
+    if (navigator.vibrate) try { navigator.vibrate(14); } catch {}
+  }
+}
+
 app.addEventListener("pointerdown", (e) => {
+  lastOptPointerType = e.pointerType || "touch";
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (e.isPrimary === false) return;
+  if (e.target && e.target.closest && e.target.closest(".optZoom")) return;
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (!opt || opt.classList.contains("locked")) return;
-  clearHoldStrike();
-  holdStrikeStart = { x: e.clientX, y: e.clientY, type: e.pointerType || "touch" };
-  holdStrikeOpt = opt;
-  opt.classList.add("holding");
-  holdStrikeTimer = setTimeout(() => {
-    opt.classList.remove("holding");
-    opt.dataset.justHeld = "1";
-    lastHoldStrikeAt = Date.now();
-    toggleOptionStrike(opt);
-    if (navigator.vibrate) try { navigator.vibrate(18); } catch {}
-    // Bersihkan flag jika click tidak pernah terjadi (mis. jari geser keluar tombol setelah hold)
-    setTimeout(() => { delete opt.dataset.justHeld; }, 500);
-    holdStrikeTimer = null;
-    holdStrikeStart = null;
-    holdStrikeOpt = null;
-  }, HOLD_STRIKE_MS);
+  const row = opt.closest(".optRow");
+  const bg = row ? row.querySelector(".optSwipeBg") : null;
+  swipeState = {
+    opt, row, bg,
+    id: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    dx: 0,
+    lockedAxis: null,
+    ready: false,
+  };
 });
+
 app.addEventListener("pointermove", (e) => {
-  if (!holdStrikeStart) return;
-  const slop = holdStrikeStart.type === "mouse" ? 8 : 16;
-  if (Math.hypot(e.clientX - holdStrikeStart.x, e.clientY - holdStrikeStart.y) > slop) clearHoldStrike();
+  if (!swipeState || e.pointerId !== swipeState.id) return;
+  const rawX = e.clientX - swipeState.startX;
+  const rawY = e.clientY - swipeState.startY;
+  if (!swipeState.lockedAxis) {
+    if (Math.abs(rawX) < 10 && Math.abs(rawY) < 10) return;
+    if (Math.abs(rawY) > Math.abs(rawX) * 1.1 || rawX < 0) {
+      swipeState = null;
+      return;
+    }
+    swipeState.lockedAxis = "x";
+    swipeState.opt.classList.add("swiping");
+    if (swipeState.opt.setPointerCapture) {
+      try { swipeState.opt.setPointerCapture(e.pointerId); } catch {}
+    }
+  }
+  const dx = rawX <= SWIPE_THRESHOLD_PX
+    ? Math.max(0, rawX)
+    : Math.min(SWIPE_MAX_PX, SWIPE_THRESHOLD_PX + (rawX - SWIPE_THRESHOLD_PX) * 0.35);
+  swipeState.dx = dx;
+  swipeState.opt.style.transform = `translateX(${dx}px)`;
+
+  const p = Math.min(1, dx / SWIPE_THRESHOLD_PX);
+  if (swipeState.bg) {
+    swipeState.bg.style.opacity = String(p);
+    const icon = swipeState.bg.querySelector("svg");
+    if (icon) icon.style.transform = `scale(${0.65 + p * 0.45})`;
+  }
+  const ready = dx >= SWIPE_THRESHOLD_PX;
+  if (ready !== swipeState.ready) {
+    swipeState.ready = ready;
+    if (swipeState.row) swipeState.row.classList.toggle("swipeReady", ready);
+    if (ready && navigator.vibrate) try { navigator.vibrate(10); } catch {}
+  }
 });
-app.addEventListener("pointerup", clearHoldStrike);
-app.addEventListener("pointercancel", clearHoldStrike);
-app.addEventListener("pointerleave", (e) => {
-  if (holdStrikeOpt && e.target === holdStrikeOpt) clearHoldStrike();
-}, true);
+
+app.addEventListener("pointerup", (e) => finishSwipe(e, false));
+app.addEventListener("pointercancel", (e) => finishSwipe(e, true));
+
 app.addEventListener("click", (e) => {
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
-  if (opt && opt.dataset.justHeld) {
-    delete opt.dataset.justHeld;
+  if (!opt) return;
+  if (opt.dataset.justSwiped) {
+    delete opt.dataset.justSwiped;
     e.preventDefault();
     e.stopPropagation();
+    return;
+  }
+  // Tap pertama pada opsi tereliminasi membatalkan coretan tanpa langsung memilih jawaban
+  if (opt.classList.contains("eliminated") && !opt.classList.contains("locked")) {
+    e.preventDefault();
+    e.stopPropagation();
+    setOptionEliminated(opt, false);
   }
 }, true);
 
 app.addEventListener("contextmenu", (e) => {
+  if (lastOptPointerType !== "mouse") return;
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (!opt || opt.classList.contains("locked")) return;
   e.preventDefault();
-  // Cegah double-toggle di Android/iOS ketika contextmenu muncul sesaat setelah hold timer selesai
-  if (opt.dataset.justHeld || Date.now() - lastHoldStrikeAt < 800) return;
   toggleOptionStrike(opt);
 });
 

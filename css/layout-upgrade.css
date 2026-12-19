@@ -744,37 +744,58 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
 }
 
 .optRow {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.optSwipeBg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 18px;
+  border-radius: inherit;
+  background: rgba(229, 66, 58, 0.22);
+  color: var(--wrong-strong);
+  opacity: 0;
+  pointer-events: none;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.optSwipeBg svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 100ms var(--ease-out);
+}
+.optRow.swipeReady .optSwipeBg {
+  background: var(--wrong-strong);
+  color: #fff;
 }
 .optRow .option {
   flex: 1;
   min-width: 0;
   position: relative;
-  overflow: hidden;
+  z-index: 1;
+  touch-action: pan-y;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
-.option::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: var(--wrong);
-  transform-origin: left center;
-  transform: scaleX(0);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+.optRow .option.swiping {
+  transition: none !important;
+  will-change: transform;
 }
-.option.holding::after {
-  transform: scaleX(1);
-  opacity: 0.85;
-  transition: transform 420ms linear, opacity 80ms linear;
+.optRow .option.swipeBack {
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .optRow .option.swipeBack {
+    transition: transform 160ms var(--ease-out) !important;
+  }
 }
 .optStrikeBtn {
   flex-shrink: 0;
@@ -932,9 +953,16 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   font-size: 0.82rem;
   color: var(--text-secondary);
+}
+.kbdModalRow > span:first-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.kbdModalRow > span:last-child {
+  text-align: right;
 }
 .kbdModalRow kbd {
   padding: 2px 6px;
@@ -944,6 +972,7 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
   font-family: "JetBrains Mono", monospace;
   font-size: 0.74rem;
   color: var(--text);
+  white-space: nowrap;
 }
 
 /* ── Admin mode & Password Gate modal ── */

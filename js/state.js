@@ -814,8 +814,20 @@ function pomoFmt(sec) {
 function pomoUpdateDom() {
   const lbl = document.getElementById("pomoLabel");
   const btn = document.getElementById("pomoBtn");
-  if (lbl) lbl.textContent = `${pomoPhase === "break" ? "Istirahat" : "Fokus"} ${pomoFmt(pomoLeftSec)}`;
-  if (btn) btn.classList.toggle("active", pomoActive);
+  const phaseTxt = pomoPhase === "break" ? "Istirahat" : "Fokus";
+  const timeTxt = pomoFmt(pomoLeftSec);
+  const started = pomoActive || pomoLeftSec !== (pomoPhase === "break" ? 300 : 1500);
+  if (lbl) {
+    const pEl = lbl.querySelector ? lbl.querySelector(".pomoPhase") : null;
+    const tEl = lbl.querySelector ? lbl.querySelector(".pomoTime") : null;
+    if (pEl && tEl) { pEl.textContent = phaseTxt; tEl.textContent = timeTxt; }
+    else lbl.textContent = `${phaseTxt} ${timeTxt}`;
+  }
+  if (btn) {
+    btn.classList.toggle("active", pomoActive);
+    btn.classList.toggle("pomoStarted", started);
+    btn.dataset.phase = pomoPhase === "break" ? "break" : "focus";
+  }
 }
 function pomoStop() {
   pomoActive = false;

@@ -4,6 +4,8 @@
   "description": "Quiz app dengan konversi otomatis soal dari file .docx",
   "type": "module",
   "scripts": {
-    "audio-manifest": "node scripts/generate-audio-manifest.cjs"
+    "audio-manifest": "node scripts/generate-audio-manifest.cjs",
+    "build:web": "node scripts/bundle-pages.cjs",
+    "sync:android": "node scripts/sync-android-www.cjs"
   }
 }

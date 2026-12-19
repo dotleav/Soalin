@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Soalin</string>
+    <string name="update_channel">Pembaruan aplikasi</string>
+    <string name="update_title">Update Soalin tersedia</string>
+    <string name="update_text">Versi %1$s sudah bisa diunduh.</string>
+    <string name="update_version">v%1$s</string>
+    <string name="update_download_desc">Unduh APK terbaru</string>
+    <string name="update_later">Lain kali</string>
+    <string name="update_action_download">Unduh</string>
+    <string name="update_channel_desc">Pemberitahuan saat versi baru Soalin tersedia</string>
+    <string name="update_text_big">Update lah. Jangan jadi fossil, yes.</string>
+    <string name="update_no_storage">Izin penyimpanan belum diberikan, APK disimpan di folder aplikasi Soalin.</string>
+    <string name="update_no_sha">Checksum unduhan belum tersedia. Unduhan dibatalkan, coba lagi nanti.</string>
+    <string name="update_verified">Unduhan Soalin terverifikasi (SHA-256 cocok).</string>
+    <string name="update_bad_apk">Unduhan Soalin tidak cocok dengan checksum. File dihapus.</string>
+</resources>
