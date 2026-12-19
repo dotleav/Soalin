@@ -1,0 +1,59 @@
+name: Notify APK Release (FCM)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send FCM topic push to soalin_updates
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Secret FIREBASE_SERVICE_ACCOUNT belum diset di GitHub Secrets."
+            exit 1
+          fi
+          pip install --quiet google-auth requests
+          python3 - << 'EOF'
+          import json, os, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          info = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
+          project_id = info["project_id"]
+          creds = service_account.Credentials.from_service_account_info(
+              info,
+              scopes=["https://www.googleapis.com/auth/firebase.messaging"],
+          )
+          creds.refresh(Request())
+
+          url = f"https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
+          payload = {
+              "message": {
+                  "topic": "soalin_updates",
+                  "data": {
+                      "type": "update",
+                      "tag": os.environ.get("RELEASE_TAG", ""),
+                  },
+                  "android": {
+                      "priority": "high",
+                  },
+              }
+          }
+          resp = requests.post(
+              url,
+              headers={
+                  "Authorization": f"Bearer {creds.token}",
+                  "Content-Type": "application/json",
+              },
+              json=payload,
+              timeout=15,
+          )
+          print(resp.status_code, resp.text)
+          resp.raise_for_status()
+          EOF

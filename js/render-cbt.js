@@ -67,7 +67,6 @@ function renderCbtTimeBar() {
           <span>menit</span>
         </label>
       </div>
-      <p class="cbtTimeHint">Default 2 jam.</p>
     </div>`;
 }
 function cbtSetTimeFromInput(src) {

@@ -103,6 +103,8 @@ class MainActivity : ComponentActivity() {
         })
 
         UpdateChecker.check(this) { askPermission.launch(it) }
+        UpdateChecker.schedulePeriodicCheck(this)
+        UpdateChecker.subscribeToUpdatesTopic(this)
 
         if (savedInstanceState == null) {
             web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")

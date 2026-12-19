@@ -19,7 +19,15 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import java.io.FileInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -45,6 +53,8 @@ object UpdateChecker {
     private const val CHANNEL_ID = "soalin_update"
     private const val NOTIF_ID = 4100
     private const val PREFS = "soalin_update"
+    private const val WORK_NAME = "soalin_update_6h"
+    private const val FCM_TOPIC = "soalin_updates"
     private const val INTERVAL_MS = 6L * 60 * 60 * 1000
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -72,6 +82,61 @@ object UpdateChecker {
                 return@execute // offline atau endpoint tidak bisa diakses: coba lagi nanti
             }
             activity.runOnUiThread { notifyIfPending(activity, ask) }
+        }
+    }
+
+    /**
+     * Dipanggil dari UpdateWorker (tiap 6 jam) dan SoalinMessagingService (saat release baru dipublish).
+     * Selalu mengecek remote tanpa menunggu interval 6 jam, lalu mengirim notifikasi jika ada versi baru.
+     */
+    fun checkNow(ctx: Context): Boolean {
+        if (BASE.isBlank()) return true
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return try {
+            val remote = fetchRemote()
+            val sha = fetchSha()
+            prefs.edit()
+                .putLong("last_check", System.currentTimeMillis())
+                .putInt("remote_code", remote.first)
+                .putString("remote_name", remote.second)
+                .putString("remote_sha", sha)
+                .apply()
+            if (remote.first > BuildConfig.VERSION_CODE) {
+                if (Build.VERSION.SDK_INT < 33 || granted(ctx, Manifest.permission.POST_NOTIFICATIONS)) {
+                    post(ctx, remote.second)
+                }
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Jadwalkan pengecekan latar belakang setiap 6 jam via WorkManager. */
+    fun schedulePeriodicCheck(ctx: Context) {
+        if (BASE.isBlank()) return
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
+            WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            req
+        )
+    }
+
+    /** Berlangganan topik FCM untuk notifikasi instan setiap ada release baru. */
+    fun subscribeToUpdatesTopic(ctx: Context) {
+        if (BASE.isBlank()) return
+        try {
+            if (FirebaseApp.getApps(ctx).isNotEmpty()) {
+                FirebaseMessaging.getInstance().subscribeToTopic(FCM_TOPIC)
+            }
+        } catch (_: Exception) {
+            // Dilewati jika google-services.json belum dipasang.
         }
     }
 

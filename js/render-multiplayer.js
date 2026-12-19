@@ -32,7 +32,7 @@ function renderMultiplayerScreen() {
 function renderMpJoin() {
   const cards = Object.keys(DIFFICULTY_CONFIG).map((k) => {
     const c = DIFFICULTY_CONFIG[k];
-    const timer = c.cbt ? `${cbtFmtDurasi(cbtTimeLimitSec)} total` : c.timerSeconds === 0 ? "\u221E / soal" : `${c.timerSeconds}s / soal`;
+    const timer = c.cbt ? "Default: 2 Jam" : c.timerSeconds === 0 ? "5-7 hari kerja" : `${c.timerSeconds}s / soal`;
     return modeTileHtml(k, mpDiff === k, `data-mp-act="pickdiff"`, `<span class="modeNote mono">${timer}</span>`);
   }).join("");
   const dcfg = DIFFICULTY_CONFIG[mpDiff] || DIFFICULTY_CONFIG.bekicot;

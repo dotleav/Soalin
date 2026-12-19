@@ -26,7 +26,7 @@ jsMatches.forEach((m, i) => {
 
 fs.writeFileSync(path.join(dist, "index.html"), html);
 
-const copyEntries = ["audio", "fonts", "images", "sw.js", "manifest.webmanifest", "favicon.ico", "favicon-tab.ico", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const copyEntries = ["audio", "fonts", "images", "sw.js", "manifest.webmanifest", "favicon.ico", "favicon-tab.ico", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
 for (const entry of copyEntries) {
   const src = path.join(root, entry);
   if (fs.existsSync(src)) fs.cpSync(src, path.join(dist, entry), { recursive: true });

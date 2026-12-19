@@ -11,6 +11,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Aktifkan plugin Google Services hanya jika google-services.json sudah dipasang di android/app/.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     signingConfigs {
         create("release") {
@@ -27,8 +32,8 @@ android {
         applicationId = "com.dotleav.soalin"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         val updateBaseUrl = (project.findProperty("updateBaseUrl") as String?) ?: ""
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
     }
@@ -56,5 +61,9 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.2")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
+    implementation("com.google.firebase:firebase-messaging")
 }
