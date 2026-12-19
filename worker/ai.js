@@ -119,6 +119,12 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
     if (req.method === "GET" && url.pathname.startsWith("/bank/")) {
+      const ip = req.headers.get("cf-connecting-ip") || "unknown";
+      if (!checkRateLimit(ip)) {
+        return new Response(JSON.stringify({ error: "Terlalu banyak permintaan, tunggu sebentar." }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json", "Retry-After": "10" },
+        });
+      }
       const subpath = decodeURIComponent(url.pathname.slice("/bank/".length));
       return handleBankProxy(subpath, env, cors);
     }
@@ -130,7 +136,8 @@ export default {
         models: Object.fromEntries(Object.entries(TASK_CONFIG).map(([k, v]) => [k, v.model])),
       });
     }
-    if (origin && !ALLOWED.includes(origin)) return json({ error: "Origin tidak diizinkan." }, 403);
+    // Hanya menyaring akses browser lintas-origin; klien non-browser tetap dapat memalsukan header Origin.
+    if (!ALLOWED.includes(origin)) return json({ error: "Origin tidak diizinkan." }, 403);
     if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
 
     const ip = req.headers.get("cf-connecting-ip") || "unknown";

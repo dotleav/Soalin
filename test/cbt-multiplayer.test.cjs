@@ -15,7 +15,7 @@ const doc = {
 };
 const ctx = {
   console, document: doc, localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
-  confirm: () => true, render: () => {}, Date, Math, JSON, Set, Map, Promise, setTimeout, clearTimeout, setInterval, clearInterval,
+  confirm: () => true, render: () => {}, Date, Math, crypto: globalThis.crypto || require('node:crypto').webcrypto, Uint32Array, JSON, Set, Map, Promise, setTimeout, clearTimeout, setInterval, clearInterval,
   addEventListener() {}, navigator: {}, writes,
   theme: "dark", _dkOn: () => false, // dipakai renderQuestionCard (kartu soal bersama)
 };
@@ -129,4 +129,29 @@ test("buat room CBT menyimpan batas waktu total dan timerSeconds 0", async () =>
   assert.strictEqual(meta.cbtSec, 1800);
   assert.strictEqual(meta.timerSeconds, 0);
   assert.strictEqual(meta.difficulty, "cbt");
+});
+
+test("mpGenCode menghasilkan 6 karakter unik dari alfabet valid", () => {
+  const chars = run("MP_CODE_CHARS");
+  const re = new RegExp(`^[${chars}]{6}$`);
+  const seen = new Set();
+  for (let i = 0; i < 50; i++) {
+    const code = run("mpGenCode()");
+    assert.match(code, re);
+    seen.add(code);
+  }
+  assert.ok(seen.size >= 49);
+});
+
+test("mpAct verify menerima kode 6 karakter dan 4 karakter lama, menolak 5 karakter", async () => {
+  const verified = [];
+  ctx.__verified = verified;
+  run("mpVerifyCode = async (c) => { __verified.push(c); };");
+  for (const [val, ok] of [["AB23CD", true], ["ABCD", true], ["ABCDE", false], ["AB2", false], ["AB-234", false]]) {
+    doc.getElementById = (id) => (id === 'mpCodeInput' ? { value: val } : null);
+    run("mpError = ''; mpBusy = false;");
+    const before = verified.length;
+    await run("mpAct('verify')");
+    assert.equal(verified.length - before, ok ? 1 : 0, `hasil verify salah untuk ${val}`);
+  }
 });

@@ -64,6 +64,18 @@ function parseSumberRefs(raw) {
   return out;
 }
 
+function isPart2Heading(t) {
+  return /^\s*(?:(?:\d+[.)]\s*)?bagian\s*2\b|(?:soal\s+)?gagal\s+diperbaiki\b)/i.test(t);
+}
+
+function isPart3Heading(t) {
+  return /^\s*(?:(?:\d+[.)]\s*)?bagian\s*3\b|soal\s+isian\b)/i.test(t);
+}
+
+function findCellImg(cell, blobs) {
+  return cell.flatMap((b) => (b.segs ? b.segs.flatMap((sg) => sg.imgs) : [])).find((k) => blobs[k] != null);
+}
+
 // Crop → flip → rotasi, urutan yang sama (canvas).
 async function transformImage(blob, s, type) {
   try {
@@ -188,7 +200,7 @@ async function convertDocx(buf) {
   // ── Tabel opsi gambar (5 kolom A–E): baris 1 = huruf, baris 2 = gambar tiap opsi, baris 3 = {penjelasan} ──
   const OPT_LETTERS = ["A", "B", "C", "D", "E"];
   const cellText = (cell) => cell.flatMap((b) => (b.segs ? b.segs.map((s) => s.text) : [])).join(" ").replace(/\s+/g, " ").trim();
-  const cellImg = (cell) => cell.flatMap((b) => (b.segs ? b.segs.flatMap((s) => s.imgs) : [])).find((k) => blobs[k] !== undefined);
+  const cellImg = (cell) => findCellImg(cell, blobs);
   const isOptTbl = (rows) => !!rows[0] && rows[0].length === OPT_LETTERS.length &&
     rows[0].every((c, i) => cellText(c).replace(/[.)]$/, "").toUpperCase() === OPT_LETTERS[i]);
   const optTableOf = (rows) => Object.fromEntries(OPT_LETTERS.map((L, i) => {
@@ -209,8 +221,8 @@ async function convertDocx(buf) {
   blocks.forEach((b, i) => {
     if (!b.heading) return;
     const t = b.segs.map((s) => s.text).join("").trim();
-    if (/bagian\s*2|gagal\s+diperbaiki/i.test(t)) cut = i;
-    if (/bagian\s*3|soal\s+isian/i.test(t)) cut3 = i;
+    if (isPart2Heading(t)) cut = i;
+    if (isPart3Heading(t)) cut3 = i;
   });
   if (cut < 0) {
     // Tanpa heading Bagian 2: tabel pertama = Bagian 2 — tapi jangan lewati
@@ -253,7 +265,7 @@ async function convertDocx(buf) {
   function parsePart1(lines) {
     const questions = [];
     let current = null, pendingId = null, currentCategory = "", mode = null, pendingOpt = null;
-    const questionStart = /^(\d+)[.)]\s*(.*)$/, idLine = /^ID\s*:\s*(.+)$/i, optionLine = /^([A-Ea-e])[.)]\s*(.*)$/;
+    const questionStart = /^(?!\s*(?:19|20)\d{2}\.)(\d+)[.)](?!\d)\s*(.*)$/, idLine = /^ID\s*:\s*(.+)$/i, optionLine = /^([A-Ea-e])[.)]\s*(.*)$/;
     const answerLine = /^(?:Kunci\s*Jawaban|Jawaban\s*Kunci|Kunci|Jawaban)\s*:?\s*([A-Ea-e])\b.*$/i;
     const explanationLine = /^(?:Gambar\s+)?Penjelasan\s*:?\s*(.*)$/i, categoryLine = /^Kategori\s*:\s*(.+)$/i, sumberLine = /^Sumber\s*:\s*(.+)$/i;
     const startQuestion = (rawText, images) => {

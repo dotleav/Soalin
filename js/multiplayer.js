@@ -130,8 +130,14 @@ async function mpSendableOpt(o) {
 }
 
 function mpGenCode() {
+  const len = MP_CODE_CHARS.length;
+  const limit = Math.floor(0x100000000 / len) * len;
+  const buf = new Uint32Array(1);
   let s = "";
-  for (let i = 0; i < 4; i++) s += MP_CODE_CHARS[Math.floor(Math.random() * MP_CODE_CHARS.length)];
+  while (s.length < 6) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < limit) s += MP_CODE_CHARS[buf[0] % len];
+  }
   return s;
 }
 
@@ -502,7 +508,7 @@ async function mpAct(act, el) {
         break;
       case "verify": {
         const code = (document.getElementById("mpCodeInput")?.value || "").trim().toUpperCase();
-        if (!/^[A-Z0-9]{4}$/.test(code)) throw new Error("Kode room harus 4 karakter");
+        if (!/^(?:[A-Z0-9]{4}|[A-Z0-9]{6})$/.test(code)) throw new Error("Kode room harus 6 karakter (atau 4 untuk room lama)");
         mpBusy = true; render();
         await mpVerifyCode(code);
         break;

@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const src = fs.readFileSync(path.join(__dirname, "..", "js", "ai-builder.js"), "utf8");
+const src = fs.readFileSync(path.join(__dirname, "..", "js", "ai-builder.js"), "utf8").replace(/\r\n/g, "\n");
 
 function fnSrc(name) {
   const at = src.indexOf(`function ${name}(`);

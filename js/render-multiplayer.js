@@ -43,7 +43,7 @@ function renderMpJoin() {
         <h1 class="mpTitle">${svgIcon("gamepad")} Multiplayer</h1>
         <p class="mpSub">Masukkan kode room dari host.</p>
         <div class="mpJoinRow">
-          <input id="mpCodeInput" class="mpInput mono" maxlength="4" placeholder="KODE" autocomplete="off" autocapitalize="characters" value="${escapeAttr(mpPendingCode)}">
+          <input id="mpCodeInput" class="mpInput mono" maxlength="6" placeholder="KODE" autocomplete="off" autocapitalize="characters" value="${escapeAttr(mpPendingCode)}">
           <button class="mpPrimary mpJoinBtn" data-mp-act="verify" ${mpBusy ? "disabled" : ""}>${mpBusy ? "Mengecek\u2026" : "Lanjut"}</button>
         </div>
         ${mpErrorHtml()}

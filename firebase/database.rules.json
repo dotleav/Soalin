@@ -2,7 +2,7 @@
   "rules": {
     "rooms": {
       "$code": {
-        ".write": "(!data.exists() && newData.child('meta/hostUid').val() === auth.uid) || (data.child('meta/hostUid').val() === auth.uid)",
+        ".write": "($code.matches(/^[A-Z0-9]{4}$/) || $code.matches(/^[A-Z0-9]{6}$/)) && ((!data.exists() && newData.child('meta/hostUid').val() === auth.uid) || (data.child('meta/hostUid').val() === auth.uid))",
         "meta": { ".read": "auth != null" },
         "state": { ".read": "auth != null" },
         "questions": { ".read": "auth != null" },

@@ -54,7 +54,7 @@ test("tabel isian dengan 2 kolom tidak membuat konversi gagal", () => {
 
 test("parseSumberRefs mengurai beberapa PDF dan rentang halaman", () => {
   const vm = require("node:vm");
-  const cvSrc = fs.readFileSync(path.join(__dirname, "..", "js", "convert.js"), "utf8");
+  const cvSrc = fs.readFileSync(path.join(__dirname, "..", "js", "convert.js"), "utf8").replace(/\r\n/g, "\n");
   const at = cvSrc.indexOf("function parseSumberRefs(");
   const to = cvSrc.indexOf("\n}\n", at) + 3;
   const parseSumberRefs = vm.runInNewContext(cvSrc.slice(at, to) + "\nparseSumberRefs");
@@ -63,4 +63,48 @@ test("parseSumberRefs mengurai beberapa PDF dan rentang halaman", () => {
     { name: "Materi 1", pages: [1, 2, 3, 4] },
     { name: "Materi 2", pages: [1, 2, 3, 4] },
   ]);
+});
+
+test("baris berawalan desimal (0.9% NaCl) dan tahun (2024.) tidak dianggap soal baru", () => {
+  const q = parsePart1([
+    L("1. Pasien diberi cairan"), L("0.9% NaCl 500 mL diberikan"),
+    L("2024. Pedoman WHO terbaru dipakai"),
+    L("A. a"), L("B. b"), L("C. c"), L("Kunci: A"),
+  ]);
+  assert.equal(q.length, 1);
+  assert.match(q[0].question, /0\.9% NaCl/);
+  assert.match(q[0].question, /2024\. Pedoman WHO/);
+});
+
+test("isPart2Heading dan isPart3Heading menguji fungsi asli js/convert.js", () => {
+  const vm = require("node:vm");
+  const src = fs.readFileSync(path.join(ROOT, "js/convert.js"), "utf8").replace(/\r\n/g, "\n");
+  const grab = (name) => {
+    const a = src.indexOf(`function ${name}(`);
+    const b = src.indexOf("\n}\n", a) + 3;
+    assert.ok(a >= 0 && b > a, `fungsi tidak ketemu: ${name}`);
+    return src.slice(a, b);
+  };
+  const fns = vm.runInNewContext(`${grab("isPart2Heading")}\n${grab("isPart3Heading")}\n({ isPart2Heading, isPart3Heading })`);
+  assert.equal(fns.isPart2Heading("Neuro Bagian 2: Stroke"), false);
+  assert.equal(fns.isPart2Heading("Pembahasan soal gagal diperbaiki di kelas"), false);
+  assert.equal(fns.isPart2Heading("Bagian 2A - Lanjutan"), false);
+  assert.equal(fns.isPart2Heading("Bagian 2 - Soal gagal diperbaiki"), true);
+  assert.equal(fns.isPart2Heading("2. Bagian 2 - Soal Rusak"), true);
+  assert.equal(fns.isPart2Heading("Soal gagal diperbaiki"), true);
+  assert.equal(fns.isPart3Heading("Review Soal Isian Minggu Lalu"), false);
+  assert.equal(fns.isPart3Heading("Bagian 3 - Soal Isian"), true);
+  assert.equal(fns.isPart3Heading("3. Bagian 3: Essay"), true);
+});
+
+test("findCellImg menolak null dan undefined, mengembalikan indeks gambar valid", () => {
+  const vm = require("node:vm");
+  const src = fs.readFileSync(path.join(ROOT, "js/convert.js"), "utf8").replace(/\r\n/g, "\n");
+  const a = src.indexOf("function findCellImg(");
+  const b = src.indexOf("\n}\n", a) + 3;
+  assert.ok(a >= 0 && b > a);
+  const findCellImg = vm.runInNewContext(src.slice(a, b) + "\nfindCellImg");
+  const cell = [{ segs: [{ imgs: [0, 1, 2] }] }];
+  assert.equal(findCellImg(cell, [null, undefined, { ok: true }]), 2);
+  assert.equal(findCellImg(cell, [null, undefined]), undefined);
 });
