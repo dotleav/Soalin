@@ -156,7 +156,7 @@ function playSound(correct) {
         { img: "./images/theme/sxf/notif-anya-sad.png", text: "Heh? salah ya?", icon: "heart", cls: "sxfV-anya" },
         { img: "./images/theme/sxf/sectionlabel.png", text: "Yor tidak setuju!", icon: "sword", cls: "sxfV-yor" },
         { img: "./images/theme/sxf/notif-anya-sad.png", text: "Anya kaget!", icon: "sparkle", cls: "sxfV-anya" },
-        { img: "./images/theme/sxf/option-correct.png", text: "Bond geleng kepala", icon: "paw", cls: "sxfV-bond" },
+        { img: "./images/theme/sxf/option-wrong.png", text: "Bond geleng kepala", icon: "paw", cls: "sxfV-bond" },
       ];
       const pool = correct ? SXF_CORRECT_VARIANTS : SXF_WRONG_VARIANTS;
       const lastIdx = sxfNotifEl._lastIdx ?? -1;
