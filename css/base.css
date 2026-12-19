@@ -138,6 +138,10 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+  body {
+    overscroll-behavior: none;
   }
   button, input, select, textarea, [role="button"] {
     touch-action: manipulation;
@@ -145,6 +149,7 @@
   button, [role="button"], .pillBtn, .typeFilterChip, .cbtNum, .modeTile {
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   @media (pointer: coarse) {
     input, textarea, select {

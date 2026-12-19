@@ -490,27 +490,46 @@ function toggleOptionStrike(opt) {
 
 // Klik-tahan opsi untuk coret/eliminasi (pengganti tombol ×)
 const pdfMateriOpen = new Set();
-let holdStrikeTimer = null, holdStrikeStart = null, holdStrikeOpt = null;
-const clearHoldStrike = () => { if (holdStrikeTimer) { clearTimeout(holdStrikeTimer); holdStrikeTimer = null; } holdStrikeStart = null; holdStrikeOpt = null; };
+const HOLD_STRIKE_MS = 420;
+let holdStrikeTimer = null, holdStrikeStart = null, holdStrikeOpt = null, lastHoldStrikeAt = 0;
+const clearHoldStrike = () => {
+  if (holdStrikeTimer) { clearTimeout(holdStrikeTimer); holdStrikeTimer = null; }
+  if (holdStrikeOpt) { holdStrikeOpt.classList.remove("holding"); }
+  holdStrikeStart = null;
+  holdStrikeOpt = null;
+};
 app.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0 && e.pointerType === "mouse") return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (e.isPrimary === false) return;
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (!opt || opt.classList.contains("locked")) return;
   clearHoldStrike();
-  holdStrikeStart = { x: e.clientX, y: e.clientY };
+  holdStrikeStart = { x: e.clientX, y: e.clientY, type: e.pointerType || "touch" };
   holdStrikeOpt = opt;
+  opt.classList.add("holding");
   holdStrikeTimer = setTimeout(() => {
+    opt.classList.remove("holding");
     opt.dataset.justHeld = "1";
+    lastHoldStrikeAt = Date.now();
     toggleOptionStrike(opt);
-    clearHoldStrike();
-  }, 420);
+    if (navigator.vibrate) try { navigator.vibrate(18); } catch {}
+    // Bersihkan flag jika click tidak pernah terjadi (mis. jari geser keluar tombol setelah hold)
+    setTimeout(() => { delete opt.dataset.justHeld; }, 500);
+    holdStrikeTimer = null;
+    holdStrikeStart = null;
+    holdStrikeOpt = null;
+  }, HOLD_STRIKE_MS);
 });
 app.addEventListener("pointermove", (e) => {
   if (!holdStrikeStart) return;
-  if (Math.hypot(e.clientX - holdStrikeStart.x, e.clientY - holdStrikeStart.y) > 8) clearHoldStrike();
+  const slop = holdStrikeStart.type === "mouse" ? 8 : 16;
+  if (Math.hypot(e.clientX - holdStrikeStart.x, e.clientY - holdStrikeStart.y) > slop) clearHoldStrike();
 });
 app.addEventListener("pointerup", clearHoldStrike);
 app.addEventListener("pointercancel", clearHoldStrike);
+app.addEventListener("pointerleave", (e) => {
+  if (holdStrikeOpt && e.target === holdStrikeOpt) clearHoldStrike();
+}, true);
 app.addEventListener("click", (e) => {
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (opt && opt.dataset.justHeld) {
@@ -524,6 +543,8 @@ app.addEventListener("contextmenu", (e) => {
   const opt = e.target && e.target.closest ? e.target.closest(".option[data-qid][data-letter]") : null;
   if (!opt || opt.classList.contains("locked")) return;
   e.preventDefault();
+  // Cegah double-toggle di Android/iOS ketika contextmenu muncul sesaat setelah hold timer selesai
+  if (opt.dataset.justHeld || Date.now() - lastHoldStrikeAt < 800) return;
   toggleOptionStrike(opt);
 });
 

@@ -34,8 +34,14 @@ h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !
 }
 @media (max-width: 480px) {
   .modeBarInner { gap: 5px !important; }
-  .pillBtn { height: 32px !important; padding: 0 10px !important; font-size: 0.76rem !important; }
-  .hideToggleBtn, .muteBtn, .kbdHelpBtn, .shuffleBtn, .resetBtn { width: 32px !important; min-width: 32px !important; height: 32px !important; }
+  .pillBtn { height: 36px !important; padding: 0 11px !important; font-size: 0.78rem !important; }
+  .hideToggleBtn, .muteBtn, .kbdHelpBtn, .shuffleBtn, .resetBtn { width: 36px !important; min-width: 36px !important; height: 36px !important; }
+}
+@media (min-width: 960px) {
+  .headerInner, .modeBarInner { max-width: 1120px; margin-inline: auto; }
+  .modeBarInner { overflow-x: visible !important; padding-right: 12px !important; }
+  .pkgSwitchBtn, .shuffleBtn, .resetBtn { width: auto !important; padding: 0 11px !important; gap: 6px; }
+  .pkgSwitchBtn .lbl, .shuffleBtn .lbl, .resetBtn .lbl { display: inline !important; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 }
 .shuffleBtn svg, .resetBtn svg { width: 1.05rem !important; height: 1.05rem !important; }
 .shuffleBtn:not(.active) { opacity: 0.5 !important; }

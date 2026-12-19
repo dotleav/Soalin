@@ -751,6 +751,30 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
 .optRow .option {
   flex: 1;
   min-width: 0;
+  position: relative;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.option::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--wrong);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+.option.holding::after {
+  transform: scaleX(1);
+  opacity: 0.85;
+  transition: transform 420ms linear, opacity 80ms linear;
 }
 .optStrikeBtn {
   flex-shrink: 0;
@@ -1000,9 +1024,10 @@ body[data-text-size="lg"] .optExp { font-size: 0.96rem !important; }
     bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 30;
     background: var(--bg);
-    padding: 8px 0;
-    margin: 10px 0 12px;
+    padding: 8px 10px;
+    margin: 10px -10px 12px;
     border-top: 1px solid var(--border-light);
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.16);
   }
 }
 @keyframes modalPopIn {

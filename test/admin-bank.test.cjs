@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const vm = require("node:vm");
 const { webcrypto } = require("node:crypto");
 
@@ -84,7 +85,7 @@ test("verifyAdminPassword menolak password salah dan memverifikasi hash PBKDF2-S
 });
 
 test("worker/ai.js isValidBankPath memblokir path traversal dan path di luar whitelist", async () => {
-  const mod = await import(path.join(root, "worker/ai.js"));
+  const mod = await import(pathToFileURL(path.join(root, "worker/ai.js")).href);
   assert.equal(mod.isValidBankPath("index.json"), true);
   assert.equal(mod.isValidBankPath("stacks.json"), true);
   assert.equal(mod.isValidBankPath("packages/neuro-1.json"), true);
@@ -114,7 +115,7 @@ test("bankAbsolutizeImages default ke proxy dan menormalisasi berbagai format pa
 });
 
 test("worker/ai.js isValidBankPath mengizinkan karakter nama file gambar umum namun menolak backslash", async () => {
-  const mod = await import(path.join(root, "worker/ai.js"));
+  const mod = await import(pathToFileURL(path.join(root, "worker/ai.js")).href);
   assert.equal(mod.isValidBankPath("images/packages/neuro/fig & diagram + [1].png"), true);
   assert.equal(mod.isValidBankPath("images\\packages\\q1.png"), false);
 });

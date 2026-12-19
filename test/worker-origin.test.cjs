@@ -2,8 +2,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
-const workerUrl = path.join(__dirname, "..", "worker", "ai.js");
+const workerUrl = pathToFileURL(path.join(__dirname, "..", "worker", "ai.js")).href;
 
 test("worker/ai.js POST menolak request tanpa Origin dan Origin ilegal dengan 403", async () => {
   const { default: worker } = await import(workerUrl);
