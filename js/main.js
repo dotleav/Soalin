@@ -642,6 +642,7 @@ document.addEventListener("keydown", (e) => {
     if (typeof adminGateOpen !== "undefined" && adminGateOpen) { adminGateOpen = false; render(); releaseModalFocus(); return; }
     if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) { mixedCbtOpen = false; render(); releaseModalFocus(); return; }
     if (typeof statsModalOpen !== "undefined" && statsModalOpen) { statsModalOpen = false; render(); releaseModalFocus(); return; }
+    if (typeof tagModalId !== "undefined" && tagModalId) { tagModalId = null; render(); releaseModalFocus(); return; }
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || "";

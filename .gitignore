@@ -11,3 +11,4 @@ android/keystore.properties
 android/*.jks
 android/*.keystore
 android/app/google-services.json
+desktop/release/

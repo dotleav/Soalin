@@ -14,6 +14,7 @@ const ALLOWED = [
   "https://dotleav.github.io",
   "https://soalin.onrender.com",
   "https://appassets.androidplatform.net",
+  "app://soalin",
   "http://localhost:8000",
   "http://127.0.0.1:8000",
   "http://localhost:3000",

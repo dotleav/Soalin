@@ -37,6 +37,7 @@ let themeMenuOpen = false; // true = pilihan "Mode UI" (Terang/Gelap/Persona 5) 
 let adminGateOpen = false; // true = modal password Admin mode lagi kebuka
 let mixedCbtOpen = false;
 let statsModalOpen = false;
+let tagModalId = null; // id custom quiz saat modal ubah folder/tag lagi kebuka
 let mixedCbtSelected = new Set();
 let mixedCbtCount = 50;
 let mixedCbtMinutes = 90;

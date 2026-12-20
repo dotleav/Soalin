@@ -389,6 +389,25 @@ function renderPickerScreen() {
         </div>
       </div>`;
   }
+  if (typeof tagModalId !== "undefined" && tagModalId) {
+    const tagRec = customRec(tagModalId);
+    if (tagRec) {
+      html += `
+        <div class="kbdModalBackdrop" id="tagModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+          <div class="kbdModal adminGateModal">
+            <div class="kbdModalHead">
+              <span id="tagModalTitle">Ubah folder / tag</span>
+              <button type="button" class="kbdModalClose" id="tagModalCloseBtn" aria-label="Tutup">&times;</button>
+            </div>
+            <input id="tagModalInput" class="adminGateInput" type="text" value="${escapeAttr(tagRec.tag || "")}" placeholder="Nama folder / tag (kosongkan untuk hapus)\u2026" />
+            <div class="adminGateActions">
+              <button type="button" class="atBulkBtn" id="tagModalCancelBtn">Batal</button>
+              <button type="button" class="atBulkBtn adminGateSubmitBtn" id="tagModalSubmitBtn">Simpan</button>
+            </div>
+          </div>
+        </div>`;
+    }
+  }
   if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) {
     const allPkgs = [
       ...packageManifest.map((p) => ({ ...p, remote: true })),
@@ -679,14 +698,46 @@ function attachPickerHandlers() {
     btn.addEventListener("click", () => { customTagFilter = btn.dataset.customTag || "all"; render(); });
   });
   app.querySelectorAll("[data-tag-custom]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", () => {
       const rec = customRec(btn.dataset.tagCustom);
       if (!rec) return;
-      const next = window.prompt("Masukkan nama folder / tag (kosongkan untuk hapus):", rec.tag || "");
-      if (next === null) return;
-      await setCustomTag(rec.id, next);
+      tagModalId = rec.id;
       render();
+      setTimeout(() => {
+        const inp = document.getElementById("tagModalInput");
+        if (inp) { inp.focus(); inp.select(); }
+      }, 0);
     });
+  });
+
+  const tagBackdrop = document.getElementById("tagModalBackdrop");
+  const closeTagModal = () => { tagModalId = null; render(); if (typeof releaseModalFocus === "function") releaseModalFocus(); };
+  if (tagBackdrop) {
+    tagBackdrop.addEventListener("click", (e) => {
+      if (e.target === tagBackdrop) closeTagModal();
+    });
+    const dlg = tagBackdrop.querySelector(".kbdModal");
+    if (dlg && typeof trapModalFocus === "function") trapModalFocus(dlg, document.getElementById("tagModalInput"));
+  }
+  const tagCloseBtn = document.getElementById("tagModalCloseBtn");
+  if (tagCloseBtn) tagCloseBtn.addEventListener("click", closeTagModal);
+  const tagCancelBtn = document.getElementById("tagModalCancelBtn");
+  if (tagCancelBtn) tagCancelBtn.addEventListener("click", closeTagModal);
+  const submitTagModal = async () => {
+    const inp = document.getElementById("tagModalInput");
+    if (!inp || !tagModalId) return;
+    const id = tagModalId;
+    tagModalId = null;
+    await setCustomTag(id, inp.value);
+    render();
+    if (typeof releaseModalFocus === "function") releaseModalFocus();
+  };
+  const tagSubmitBtn = document.getElementById("tagModalSubmitBtn");
+  if (tagSubmitBtn) tagSubmitBtn.addEventListener("click", submitTagModal);
+  const tagModalInput = document.getElementById("tagModalInput");
+  if (tagModalInput) tagModalInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitTagModal();
+    else if (e.key === "Escape") closeTagModal();
   });
   app.querySelectorAll("[data-dl-csv]").forEach((btn) => {
     btn.addEventListener("click", () => downloadQuizCsvById(btn.dataset.dlCsv));

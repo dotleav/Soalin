@@ -1,0 +1,50 @@
+{
+  "name": "soalin-desktop",
+  "version": "1.0.0",
+  "description": "Soalin desktop app for Windows (Electron wrapper around the Soalin web bundle)",
+  "author": "dotleav",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "npm --prefix .. run build:web && electron .",
+    "dev": "electron .",
+    "build": "npm --prefix .. run build:web && electron-builder --win",
+    "build:portable": "npm --prefix .. run build:web && electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^35.2.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.dotleav.soalin",
+    "productName": "Soalin",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      {
+        "from": "../dist",
+        "to": "www",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
