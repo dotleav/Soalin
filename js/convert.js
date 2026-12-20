@@ -14,6 +14,30 @@ const DOCX_NS = {
 const IMG_MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", webp: "image/webp", svg: "image/svg+xml" };
 
 // Pembaca zip minimal: baca central directory, inflate hanya file yang diminta.
+const ZIP_MAX_ENTRY_BYTES = 100 * 1024 * 1024;  // 100 MB per file
+const ZIP_MAX_TOTAL_BYTES = 200 * 1024 * 1024;  // 200 MB total dekompresi
+
+async function readStreamWithLimit(stream, entryLimit, onBytes) {
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > entryLimit) {
+      await reader.cancel().catch(() => {});
+      throw new Error("Ukuran file hasil dekompresi melebihi batas aman.");
+    }
+    onBytes(value.byteLength);
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { out.set(c, offset); offset += c.byteLength; }
+  return out;
+}
+
 async function openZipEntries(buf) {
   const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
   let e = u8.length - 22;
@@ -27,14 +51,26 @@ async function openZipEntries(buf) {
     });
     p += 46 + nameLen + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
   }
+  let totalOut = 0;
+  const trackBytes = (n) => {
+    totalOut += n;
+    if (totalOut > ZIP_MAX_TOTAL_BYTES) throw new Error("Total ukuran hasil dekompresi zip melebihi batas aman.");
+  };
   const read = async (name) => {
     const f = entries.get(name);
     if (!f) return null;
+    if (f.method !== 0 && f.method !== 8) {
+      throw new Error(`Metode kompresi zip tidak didukung (${f.method}) pada ${name}.`);
+    }
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
     const raw = u8.subarray(start, start + f.size);
-    if (f.method === 0) return raw;
+    if (f.method === 0) {
+      if (raw.byteLength > ZIP_MAX_ENTRY_BYTES) throw new Error("Ukuran file dalam zip melebihi batas aman.");
+      trackBytes(raw.byteLength);
+      return raw;
+    }
     const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    return readStreamWithLimit(stream, ZIP_MAX_ENTRY_BYTES, trackBytes);
   };
   return { list: () => [...entries.keys()], read };
 }
@@ -357,6 +393,7 @@ async function convertDocx(buf) {
   // ── Bagian 2: tabel soal rusak | No | Soal Asli | Penjelasan (teks dan/atau gambar) | ──
   function parsePart2(tables, startingQNumber) {
     const broken = [];
+    const usedIds = new Set();
     for (const rows of tables) {
       let isFirstRow = true;
       for (const cells of rows) {
@@ -371,8 +408,12 @@ async function convertDocx(buf) {
           if (!/^\d+$/.test(origNo)) continue; // header, bukan baris data
         }
         if (!questionText) continue;
+        const baseId = `QB${origNo || startingQNumber + broken.length + 1}`;
+        let id = baseId;
+        for (let n = 2; usedIds.has(id); n++) id = `${baseId}_${n}`;
+        usedIds.add(id);
         broken.push({
-          id: `QB${origNo || startingQNumber + broken.length + 1}`, category: "Soal Rusak", question: questionText,
+          id, category: "Soal Rusak", question: questionText,
           questionImages: images(1), options: {}, answer: "", explanation: expText, explanationImages: images(2), isBroken: true,
         });
       }
@@ -383,6 +424,7 @@ async function convertDocx(buf) {
   // ── Bagian 3: tabel soal isian | No | Soal | Jawaban | ──
   function parsePart3(tables, startingQNumber) {
     const isian = [];
+    const usedIds = new Set();
     for (const rows of tables) {
       let isFirstRow = true;
       for (const cells of rows) {
@@ -396,8 +438,12 @@ async function convertDocx(buf) {
           if (!/^\d+$/.test(origNo)) continue; // header, bukan baris data
         }
         if (!questionText) continue;
+        const baseId = `QI${origNo || startingQNumber + isian.length + 1}`;
+        let id = baseId;
+        for (let n = 2; usedIds.has(id); n++) id = `${baseId}_${n}`;
+        usedIds.add(id);
         isian.push({
-          id: `QI${origNo || startingQNumber + isian.length + 1}`, category: "Soal Isian", question: questionText,
+          id, category: "Soal Isian", question: questionText,
           questionImages: images(1), options: {}, answer: jawabanText || "", explanation: "", explanationImages: [],
           isBroken: false, isIsian: true, aiGrade: true,
         });

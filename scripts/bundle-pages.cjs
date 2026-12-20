@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -26,9 +27,27 @@ jsMatches.forEach((m, i) => {
 
 fs.writeFileSync(path.join(dist, "index.html"), html);
 
-const copyEntries = ["audio", "fonts", "images", "sw.js", "manifest.webmanifest", "favicon.ico", "favicon-tab.ico", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
-for (const entry of copyEntries) {
-  const src = path.join(root, entry);
-  if (fs.existsSync(src)) fs.cpSync(src, path.join(dist, entry), { recursive: true });
+const copyEntries = ["audio", "fonts", "images", "manifest.webmanifest", "favicon.ico", "favicon-tab.ico", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
+const missing = copyEntries.filter((entry) => !fs.existsSync(path.join(root, entry)));
+if (missing.length) {
+  throw new Error(`Asset wajib tidak ditemukan: ${missing.join(", ")}`);
 }
-console.log(`Bundled ${cssMatches.length} CSS + ${jsMatches.length} JS -> dist/`);
+for (const entry of copyEntries) {
+  fs.cpSync(path.join(root, entry), path.join(dist, entry), { recursive: true });
+}
+
+// Derive service worker cache version from build hash (avoids manual CACHE bump).
+const buildHash = crypto
+  .createHash("sha256")
+  .update(cssBundle)
+  .update(jsBundle)
+  .update(html)
+  .digest("hex")
+  .slice(0, 10);
+const swPath = path.join(root, "sw.js");
+if (!fs.existsSync(swPath)) throw new Error("Asset wajib tidak ditemukan: sw.js");
+const swSrc = fs.readFileSync(swPath, "utf8");
+const swBuilt = swSrc.replace(/const CACHE = "[^"]+";/, `const CACHE = "soalin-${buildHash}";`);
+fs.writeFileSync(path.join(dist, "sw.js"), swBuilt);
+
+console.log(`Bundled ${cssMatches.length} CSS + ${jsMatches.length} JS -> dist/ (cache: soalin-${buildHash})`);

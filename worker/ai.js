@@ -1,4 +1,5 @@
 const CLASSAI_URL = "https://router.classai.id/v1/chat/completions";
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const DEFAULT_TASK = "chat";
 const TASK_CONFIG = {
   // Hemat maksimal untuk chat tanya AI & grading isian
@@ -25,7 +26,7 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQ = 90;
 const ipHits = new Map();
 
-function checkRateLimit(ip) {
+function checkRateLimitMemory(ip) {
   const now = Date.now();
   const hits = (ipHits.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
   if (hits.length >= RATE_MAX_REQ) return false;
@@ -35,6 +36,45 @@ function checkRateLimit(ip) {
     for (const [k, v] of ipHits) if (!v.length || now - v[v.length - 1] >= RATE_WINDOW_MS) ipHits.delete(k);
   }
   return true;
+}
+
+async function checkRateLimit(ip, env) {
+  if (env && env.RATE_LIMIT && typeof env.RATE_LIMIT.get === "function" && typeof env.RATE_LIMIT.put === "function") {
+    const bucket = Math.floor(Date.now() / RATE_WINDOW_MS);
+    const key = `rl:${ip}:${bucket}`;
+    try {
+      const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10) || 0;
+      if (current >= RATE_MAX_REQ) return false;
+      await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 120 });
+      return true;
+    } catch (err) {
+      console.warn("KV rate limit error, fallback ke memory:", err);
+    }
+  }
+  return checkRateLimitMemory(ip);
+}
+
+async function verifyTurnstile(token, ip, origin, env) {
+  // Jika secret belum dikonfigurasi, atau panggilan berasal dari desktop Electron (app://soalin), lewati Turnstile.
+  if (!env || !env.TURNSTILE_SECRET || origin === "app://soalin") return true;
+  if (!token || typeof token !== "string") return false;
+  try {
+    const body = new URLSearchParams({
+      secret: env.TURNSTILE_SECRET,
+      response: token,
+      ...(ip && ip !== "unknown" ? { remoteip: ip } : {}),
+    });
+    const res = await fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => ({}));
+    return data && data.success === true;
+  } catch {
+    return false;
+  }
 }
 
 const BANK_MIME_BY_EXT = {
@@ -112,7 +152,7 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : "https://dotleav.github.io",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, X-Turnstile-Token",
     };
     const json = (body, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -121,7 +161,7 @@ export default {
 
     if (req.method === "GET" && url.pathname.startsWith("/bank/")) {
       const ip = req.headers.get("cf-connecting-ip") || "unknown";
-      if (!checkRateLimit(ip)) {
+      if (!(await checkRateLimit(ip, env))) {
         return new Response(JSON.stringify({ error: "Terlalu banyak permintaan, tunggu sebentar." }), {
           status: 429, headers: { ...cors, "Content-Type": "application/json", "Retry-After": "10" },
         });
@@ -137,12 +177,12 @@ export default {
         models: Object.fromEntries(Object.entries(TASK_CONFIG).map(([k, v]) => [k, v.model])),
       });
     }
-    // Hanya menyaring akses browser lintas-origin; klien non-browser tetap dapat memalsukan header Origin.
+    // Hanya menyaring akses browser lintas-origin; verifikasi Turnstile menjaga kuota AI dari skrip otomatis.
     if (!ALLOWED.includes(origin)) return json({ error: "Origin tidak diizinkan." }, 403);
     if (req.method !== "POST") return json({ error: "Method tidak diizinkan." }, 405);
 
     const ip = req.headers.get("cf-connecting-ip") || "unknown";
-    if (!checkRateLimit(ip)) {
+    if (!(await checkRateLimit(ip, env))) {
       return new Response(JSON.stringify({ error: "Terlalu banyak permintaan, tunggu sebentar." }), {
         status: 429,
         headers: { ...cors, "Content-Type": "application/json", "Retry-After": "10" },
@@ -150,7 +190,13 @@ export default {
     }
     if (!env.CLASSAI_KEY) return json({ error: "Konfigurasi kunci AI di server belum lengkap." }, 500);
 
-    const { system = "", user = "", maxTokens, task = DEFAULT_TASK, stream = false } = await req.json().catch(() => ({}));
+    const payloadIn = await req.json().catch(() => ({}));
+    const turnstileToken = payloadIn.turnstileToken || req.headers.get("x-turnstile-token") || "";
+    if (!(await verifyTurnstile(turnstileToken, ip, origin, env))) {
+      return json({ error: "Verifikasi anti-bot gagal. Muat ulang halaman lalu coba lagi." }, 403);
+    }
+
+    const { system = "", user = "", maxTokens, task = DEFAULT_TASK, stream = false } = payloadIn;
     const taskKey = typeof task === "string" && Object.prototype.hasOwnProperty.call(TASK_CONFIG, task) ? task : DEFAULT_TASK;
     const cfg = TASK_CONFIG[taskKey];
 

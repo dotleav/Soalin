@@ -44,12 +44,22 @@ jobs:
         working-directory: desktop
         run: npm run build
 
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem "desktop/release/*.exe" | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Set-Content "$($_.FullName).sha256" -Encoding ascii
+            Write-Host "$($_.Name): $hash"
+          }
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: soalin-windows-exe
           path: |
             desktop/release/*.exe
+            desktop/release/*.sha256
             desktop/release/*.blockmap
 
       - name: Attach Windows executables to GitHub Release
@@ -58,6 +68,7 @@ jobs:
         with:
           files: |
             desktop/release/*.exe
+            desktop/release/*.sha256
             desktop/release/*.blockmap
           draft: false
           prerelease: false

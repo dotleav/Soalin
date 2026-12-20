@@ -223,7 +223,10 @@ function createWindow() {
       shell.openExternal(url);
       return { action: "deny" };
     }
-    return { action: "allow" };
+    if (url.startsWith(APP_ORIGIN)) {
+      return { action: "allow" };
+    }
+    return { action: "deny" };
   });
 
   win.webContents.on("will-navigate", (event, targetUrl) => {

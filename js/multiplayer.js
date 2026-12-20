@@ -287,7 +287,10 @@ function mpAttachListeners() {
     if (mpIsHost) mpHostSchedule();
   });
   mpOn("reveal", (v) => { mpRoom.reveal = v || {}; });
-  if (mpIsHost) mpOn("answers", (v) => { mpRoom.answers = v || {}; mpHostSchedule(); });
+  if (mpIsHost) {
+    mpOn("answers", (v) => { mpRoom.answers = v || {}; mpHostSchedule(); });
+    mpOn("answerTimes", (v) => { mpRoom.answerTimes = v || {}; });
+  }
 }
 
 function mpDetachListeners() {
@@ -307,7 +310,7 @@ function mpLeave() {
   mpDetachListeners();
   mpRoomCode = "";
   mpIsHost = false;
-  mpRoom = { meta: null, state: null, questions: [], players: {}, reveal: {}, answers: {} };
+  mpRoom = { meta: null, state: null, questions: [], players: {}, reveal: {}, answers: {}, answerTimes: {} };
   mpLocalQs = [];
   mpMyAnswers = {};
   mpScreen = null;
@@ -327,7 +330,11 @@ function mpAnswer(letter) {
   if (cbt ? (mpRoom.players?.[mpUid]?.done || prev === letter) : prev !== undefined) return;
   mpMyAnswers[i] = letter;
   try { localStorage.setItem(mpAnswersKey(), JSON.stringify(mpMyAnswers)); } catch { /* noop */ }
-  if (mpRoom.meta?.fastMode && !cbt) mpDb().ref(`rooms/${mpRoomCode}/answerTimes/${i}/${mpUid}`).set(mpNow()).catch(() => {});
+  if (mpRoom.meta?.fastMode && !cbt) {
+    mpDb().ref(`rooms/${mpRoomCode}/answerTimes/${i}/${mpUid}`).set(mpNow()).catch((err) => {
+      console.warn("Gagal mencatat waktu jawab:", err);
+    });
+  }
   mpDb().ref(`rooms/${mpRoomCode}/answers/${i}/${mpUid}`).set(letter).catch((err) => {
     if (prev === undefined) delete mpMyAnswers[i]; else mpMyAnswers[i] = prev;
     try { localStorage.setItem(mpAnswersKey(), JSON.stringify(mpMyAnswers)); } catch { /* noop */ }

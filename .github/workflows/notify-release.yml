@@ -19,7 +19,7 @@ jobs:
             echo "::error::Secret FIREBASE_SERVICE_ACCOUNT belum diset di GitHub Secrets."
             exit 1
           fi
-          pip install --quiet google-auth requests
+          pip install --quiet "google-auth==2.38.0" "requests==2.32.3"
           python3 - << 'EOF'
           import json, os, requests
           from google.oauth2 import service_account

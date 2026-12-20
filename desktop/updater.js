@@ -1,4 +1,5 @@
 const { app, dialog, shell } = require("electron");
+const crypto = require("crypto");
 const fs = require("fs");
 const https = require("https");
 const path = require("path");
@@ -8,6 +9,22 @@ const REPO_OWNER = "dotleav";
 const REPO_NAME = "Soalin";
 const API_HOST = "api.github.com";
 const API_PATH = `/repos/${REPO_OWNER}/${REPO_NAME}/releases?per_page=20`;
+const ALLOWED_HOSTS = new Set([
+  "api.github.com",
+  "github.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+]);
+
+function isAllowedHost(urlOrHost) {
+  try {
+    const u = urlOrHost.includes("://") ? new URL(urlOrHost) : new URL(`https://${urlOrHost}`);
+    if (u.protocol !== "https:") return false;
+    return ALLOWED_HOSTS.has(u.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
 
 function getUpdateStatePath() {
   return path.join(app.getPath("userData"), "update-state.json");
@@ -48,43 +65,59 @@ function isNewerVersion(remoteTag, currentVersion) {
   return false;
 }
 
-function requestJson(options, redirectCount = 0) {
+function parseExpectedSha256(raw) {
+  const m = String(raw || "").trim().match(/^(?:sha256:)?([a-f0-9]{64})(?:\s|$)/i);
+  return m ? m[1].toLowerCase() : "";
+}
+
+function verifyFileSha256(filePath, expectedHex) {
+  const want = parseExpectedSha256(expectedHex);
+  if (!want) return false;
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  const actual = hash.digest("hex").toLowerCase();
+  return crypto.timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(want, "hex"));
+}
+
+function requestText(targetUrl, headers = {}, redirectCount = 0) {
   return new Promise((resolve, reject) => {
     if (redirectCount > 5) return reject(new Error("Terlalu banyak redirect"));
-    const req = https.request(options, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        const nextUrl = new URL(res.headers.location);
-        return requestJson(
-          {
-            hostname: nextUrl.hostname,
-            path: nextUrl.pathname + nextUrl.search,
-            method: "GET",
-            headers: options.headers,
-          },
-          redirectCount + 1
-        ).then(resolve, reject);
-      }
-      if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
-      let body = "";
-      res.setEncoding("utf8");
-      res.on("data", (chunk) => (body += chunk));
-      res.on("end", () => {
-        try {
-          resolve(JSON.parse(body));
-        } catch (err) {
-          reject(err);
+    if (!isAllowedHost(targetUrl)) return reject(new Error(`Host redirect tidak diizinkan: ${targetUrl}`));
+    const parsed = new URL(targetUrl);
+    const req = https.request(
+      {
+        hostname: parsed.hostname,
+        path: parsed.pathname + parsed.search,
+        method: "GET",
+        headers,
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          const next = new URL(res.headers.location, targetUrl).toString();
+          return requestText(next, headers, redirectCount + 1).then(resolve, reject);
         }
-      });
-    });
+        if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (body += chunk));
+        res.on("end", () => resolve(body));
+      }
+    );
     req.setTimeout(10000, () => req.destroy(new Error("Timeout memeriksa update")));
     req.on("error", reject);
     req.end();
   });
 }
 
+async function requestJson(targetUrl, headers = {}) {
+  const body = await requestText(targetUrl, headers);
+  return JSON.parse(body);
+}
+
 function downloadFile(targetUrl, destPath, redirectCount = 0) {
   return new Promise((resolve, reject) => {
     if (redirectCount > 5) return reject(new Error("Terlalu banyak redirect"));
+    if (!isAllowedHost(targetUrl)) return reject(new Error(`Host download tidak diizinkan: ${targetUrl}`));
     const parsed = new URL(targetUrl);
     const req = https.request(
       {
@@ -95,10 +128,11 @@ function downloadFile(targetUrl, destPath, redirectCount = 0) {
       },
       (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return downloadFile(res.headers.location, destPath, redirectCount + 1).then(resolve, reject);
+          const next = new URL(res.headers.location, targetUrl).toString();
+          return downloadFile(next, destPath, redirectCount + 1).then(resolve, reject);
         }
         if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
-        const file = fs.createWriteStream(destPath);
+        const file = fs.createWriteStream(destPath, { mode: 0o600 });
         res.pipe(file);
         file.on("finish", () => file.close(() => resolve(destPath)));
         file.on("error", (err) => {
@@ -118,16 +152,30 @@ function findSetupAsset(release) {
   return assets.find((a) => /setup.*\.exe$/i.test(a.name || ""));
 }
 
+function findChecksumAsset(release, setupAsset) {
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const exact = `${setupAsset.name}.sha256`.toLowerCase();
+  return assets.find((a) => String(a.name || "").toLowerCase() === exact);
+}
+
+async function resolveExpectedSha256(release, setupAsset) {
+  if (setupAsset && typeof setupAsset.digest === "string") {
+    const fromDigest = parseExpectedSha256(setupAsset.digest);
+    if (fromDigest) return fromDigest;
+  }
+  const shaAsset = findChecksumAsset(release, setupAsset);
+  if (shaAsset && shaAsset.browser_download_url) {
+    const text = await requestText(shaAsset.browser_download_url, { "User-Agent": "soalin-desktop" });
+    return parseExpectedSha256(text);
+  }
+  return "";
+}
+
 async function checkForUpdates(win, { manual = false } = {}) {
   try {
-    const releases = await requestJson({
-      hostname: API_HOST,
-      path: API_PATH,
-      method: "GET",
-      headers: {
-        "User-Agent": "soalin-desktop",
-        Accept: "application/vnd.github+json",
-      },
+    const releases = await requestJson(`https://${API_HOST}${API_PATH}`, {
+      "User-Agent": "soalin-desktop",
+      Accept: "application/vnd.github+json",
     });
 
     const pcReleases = (Array.isArray(releases) ? releases : [])
@@ -166,10 +214,31 @@ async function checkForUpdates(win, { manual = false } = {}) {
     });
 
     if (response === 0) {
-      const dest = path.join(app.getPath("temp"), setupAsset.name);
-      await downloadFile(setupAsset.browser_download_url, dest);
-      spawn(dest, [], { detached: true, stdio: "ignore" }).unref();
-      app.quit();
+      const expectedSha = await resolveExpectedSha256(latest, setupAsset);
+      if (!expectedSha) {
+        await dialog.showMessageBox(win, {
+          type: "warning",
+          title: "Verifikasi Update Gagal",
+          message: "Checksum SHA-256 tidak ditemukan pada rilis ini.",
+          detail: "Demi keamanan, installer tidak dijalankan otomatis. Silakan unduh manual dari halaman rilis.",
+        });
+        if (latest.html_url) shell.openExternal(latest.html_url);
+        return;
+      }
+      const tmpDir = fs.mkdtempSync(path.join(app.getPath("temp"), "soalin-update-"));
+      const dest = path.join(tmpDir, path.basename(setupAsset.name));
+      try {
+        await downloadFile(setupAsset.browser_download_url, dest);
+        if (!verifyFileSha256(dest, expectedSha)) {
+          fs.unlinkSync(dest);
+          throw new Error("Checksum SHA-256 installer tidak cocok. Unduhan dibatalkan.");
+        }
+        spawn(dest, [], { detached: true, stdio: "ignore" }).unref();
+        app.quit();
+      } catch (err) {
+        try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
+        throw err;
+      }
     } else if (response === 1 && latest.html_url) {
       shell.openExternal(latest.html_url);
     } else if (response === 2) {
@@ -187,4 +256,10 @@ async function checkForUpdates(win, { manual = false } = {}) {
   }
 }
 
-module.exports = { checkForUpdates };
+module.exports = {
+  checkForUpdates,
+  isAllowedHost,
+  isNewerVersion,
+  parseExpectedSha256,
+  verifyFileSha256,
+};

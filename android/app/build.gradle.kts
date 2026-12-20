@@ -32,8 +32,8 @@ android {
         applicationId = "com.dotleav.soalin"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 3
+        versionName = (project.findProperty("versionName") as String?) ?: "1.2"
         val updateBaseUrl = (project.findProperty("updateBaseUrl") as String?) ?: ""
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
     }
@@ -41,7 +41,12 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (keystoreProps.containsKey("storeFile")) signingConfig = signingConfigs.getByName("release")
+            val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+            if (keystoreProps.containsKey("storeFile")) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (isReleaseTask) {
+                throw GradleException("keystore.properties dengan storeFile wajib ada untuk build release APK.")
+            }
         }
     }
 

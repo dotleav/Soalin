@@ -1,3 +1,7 @@
 name = "soalin"
 main = "worker/ai.js"
 compatibility_date = "2025-09-01"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "9b6efd1de0d94885a2f47ba60681a9ad"

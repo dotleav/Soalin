@@ -1,6 +1,61 @@
 // ── AI Builder: unggah file → rekonstruksi soal (file soal) atau buat soal dari materi ──
 // Semua panggilan AI lewat Cloud Function aiChat (kunci Classai hanya di server).
 const AI_ENDPOINT = "https://soalin.whyutakethisusername.workers.dev";
+const TURNSTILE_SITE_KEY = "0x4AAAAAAG4-iP4sxgyQWyt5";
+let _turnstileReady = null;
+let _turnstileWidgetId = null;
+
+function ensureTurnstileScript() {
+  if (typeof window === "undefined" || typeof document === "undefined") return Promise.resolve(false);
+  if (window.location?.protocol === "app:") return Promise.resolve(false);
+  if (window.turnstile) return Promise.resolve(true);
+  if (_turnstileReady) return _turnstileReady;
+  _turnstileReady = new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.defer = true;
+    s.onload = () => resolve(!!window.turnstile);
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+    setTimeout(() => resolve(!!window.turnstile), 8000);
+  });
+  return _turnstileReady;
+}
+
+async function getTurnstileToken() {
+  if (!(await ensureTurnstileScript()) || !window.turnstile) return "";
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (tok) => { if (!settled) { settled = true; resolve(tok || ""); } };
+    const timer = setTimeout(() => finish(""), 10000);
+    let el = document.getElementById("soalin-turnstile");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "soalin-turnstile";
+      el.style.cssText = "position:fixed;bottom:8px;right:8px;z-index:9999;";
+      document.body.appendChild(el);
+    }
+    try {
+      if (_turnstileWidgetId !== null) {
+        window.turnstile.reset(_turnstileWidgetId);
+        const existing = window.turnstile.getResponse(_turnstileWidgetId);
+        if (existing) { clearTimeout(timer); return finish(existing); }
+      }
+      _turnstileWidgetId = window.turnstile.render(el, {
+        sitekey: TURNSTILE_SITE_KEY,
+        appearance: "interaction-only",
+        callback: (tok) => { clearTimeout(timer); finish(tok); },
+        "error-callback": () => { clearTimeout(timer); finish(""); },
+        "expired-callback": () => { clearTimeout(timer); finish(""); },
+      });
+    } catch {
+      clearTimeout(timer);
+      finish("");
+    }
+  });
+}
+
 const AI_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const AI_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const AI_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -43,10 +98,11 @@ async function aiCall(system, user, maxTokens = 4000, task = "chat") {
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
     try {
+      const turnstileToken = await getTurnstileToken();
       const res = await fetch(AI_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ system, user, maxTokens, task }),
+        body: JSON.stringify({ system, user, maxTokens, task, ...(turnstileToken ? { turnstileToken } : {}) }),
         ...(ctrl ? { signal: ctrl.signal } : {}),
       });
       const data = await res.json().catch(() => ({}));

@@ -1,6 +1,7 @@
 {
   "rules": {
     "rooms": {
+      ".indexOn": ["meta/createdAt"],
       "$code": {
         ".write": "($code.matches(/^[A-Z0-9]{4}$/) || $code.matches(/^[A-Z0-9]{6}$/)) && ((!data.exists() && newData.child('meta/hostUid').val() === auth.uid) || (data.child('meta/hostUid').val() === auth.uid))",
         "meta": { ".read": "auth != null" },
@@ -19,8 +20,18 @@
           "$i": {
             ".validate": "$i.matches(/^[0-9]{1,4}$/)",
             "$uid": {
-              ".write": "$uid === auth.uid && !root.child('rooms/' + $code + '/reveal/' + $i).exists() && root.child('rooms/' + $code + '/state/phase').val() === 'playing' && ((root.child('rooms/' + $code + '/meta/cbt').val() === true && now <= root.child('rooms/' + $code + '/state/startedAt').val() + root.child('rooms/' + $code + '/meta/cbtSec').val() * 1000 + 3000) || (root.child('rooms/' + $code + '/meta/cbt').val() !== true && (root.child('rooms/' + $code + '/meta/timerSeconds').val() === 0 || now <= root.child('rooms/' + $code + '/state/startedAt').val() + root.child('rooms/' + $code + '/meta/timerSeconds').val() * 1000 + 3000)))",
+              ".write": "$uid === auth.uid && !root.child('rooms/' + $code + '/reveal/' + $i).exists() && root.child('rooms/' + $code + '/state/phase').val() === 'playing' && ((root.child('rooms/' + $code + '/meta/cbt').val() === true && root.child('rooms/' + $code + '/players/' + $uid + '/done').val() !== true && now <= root.child('rooms/' + $code + '/state/startedAt').val() + root.child('rooms/' + $code + '/meta/cbtSec').val() * 1000 + 3000) || (root.child('rooms/' + $code + '/meta/cbt').val() !== true && !data.exists() && (root.child('rooms/' + $code + '/meta/timerSeconds').val() === 0 || now <= root.child('rooms/' + $code + '/state/startedAt').val() + root.child('rooms/' + $code + '/meta/timerSeconds').val() * 1000 + 3000)))",
               ".validate": "newData.isString() && newData.val().matches(/^[A-E]$/)"
+            }
+          }
+        },
+        "answerTimes": {
+          ".read": "root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+          "$i": {
+            ".validate": "$i.matches(/^[0-9]{1,4}$/)",
+            "$uid": {
+              ".write": "$uid === auth.uid && !data.exists() && !root.child('rooms/' + $code + '/reveal/' + $i).exists() && root.child('rooms/' + $code + '/state/phase').val() === 'playing' && root.child('rooms/' + $code + '/meta/cbt').val() !== true && (root.child('rooms/' + $code + '/meta/timerSeconds').val() === 0 || now <= root.child('rooms/' + $code + '/state/startedAt').val() + root.child('rooms/' + $code + '/meta/timerSeconds').val() * 1000 + 3000)",
+              ".validate": "newData.isNumber()"
             }
           }
         }
