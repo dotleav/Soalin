@@ -28,8 +28,38 @@ function adminSafeEq(a, b) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+const ADMIN_TOKEN_KEY = "soalin_admin_token";
+const ADMIN_LOGIN_URL = BANK_PROXY_BASE.replace(/\/bank\/$/, "/admin/login");
+
+function getAdminToken() {
+  try { return localStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
+}
+function setAdminToken(tok) {
+  try {
+    if (tok) localStorage.setItem(ADMIN_TOKEN_KEY, tok);
+    else localStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch { /* noop */ }
+}
+
 async function verifyAdminPassword(pw) {
   if (typeof pw !== "string") return false;
+  // Coba verifikasi server-side dulu bila ADMIN_PASSWORD sudah aktif di Worker.
+  try {
+    const res = await fetch(ADMIN_LOGIN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw }),
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data && data.ok && data.token) {
+        setAdminToken(data.token);
+        return true;
+      }
+    }
+    if (res.status === 403) return false;
+    // 501 (ADMIN_PASSWORD belum diset) atau status lain -> fallback PBKDF2 lokal sementara.
+  } catch { /* offline / Worker belum terjangkau -> fallback PBKDF2 lokal */ }
   return adminSafeEq(await adminPbkdf2Hex(pw, ADMIN_GATE_SALT, ADMIN_GATE_ITER), ADMIN_GATE_HASH);
 }
 
@@ -44,6 +74,7 @@ async function enableAdminMode() {
   await loadManifest();
 }
 async function disableAdminMode() {
+  setAdminToken("");
   try { localStorage.removeItem(ADMIN_MODE_KEY); } catch { /* noop */ }
   if (activePackage && activePackage.tier && activePackage.tier !== "reguler") {
     activePackage = null;
@@ -58,7 +89,9 @@ async function bankFetchJson(url) {
   const timer = setTimeout(() => ctrl.abort(), BANK_TIMEOUT_MS);
   try {
     const sep = url.includes("?") ? "&" : "?";
-    const res = await fetch(url + sep + "_=" + Date.now(), { cache: "no-store", signal: ctrl.signal });
+    const tok = getAdminToken();
+    const headers = tok && url.startsWith(BANK_PROXY_BASE) ? { "X-Admin-Token": tok } : undefined;
+    const res = await fetch(url + sep + "_=" + Date.now(), { cache: "no-store", signal: ctrl.signal, ...(headers ? { headers } : {}) });
     if (!res.ok) throw new Error("HTTP " + res.status);
     return await res.json();
   } finally {

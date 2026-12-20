@@ -24,7 +24,11 @@ const ALLOWED = [
 ];
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQ = 90;
+const ADMIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+const BANK_INDEX_CACHE_MS = 60_000;
 const ipHits = new Map();
+let cachedBankIndex = null;
+let cachedBankIndexAt = 0;
 
 function checkRateLimitMemory(ip) {
   const now = Date.now();
@@ -77,6 +81,46 @@ async function verifyTurnstile(token, ip, origin, env) {
   }
 }
 
+// ── Admin session token (HMAC-SHA256) untuk gate paket premium server-side ──
+function safeStrEq(a, b) {
+  const s1 = String(a || "");
+  const s2 = String(b || "");
+  const len = Math.max(s1.length, s2.length);
+  let diff = s1.length ^ s2.length;
+  for (let i = 0; i < len; i++) diff |= (s1.charCodeAt(i) || 0) ^ (s2.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return toHex(sig);
+}
+
+async function createAdminToken(secret) {
+  const exp = String(Date.now() + ADMIN_TOKEN_TTL_MS);
+  const sig = await hmacHex(secret, `soalin-admin:${exp}`);
+  return `${exp}.${sig}`;
+}
+
+async function verifyAdminToken(token, env) {
+  if (!env || !env.ADMIN_PASSWORD) return true; // Belum diaktifkan di server -> tidak memutus akses lama.
+  if (!token || typeof token !== "string") return false;
+  const dot = token.indexOf(".");
+  if (dot <= 0) return false;
+  const expStr = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Date.now()) return false;
+  const expected = await hmacHex(env.ADMIN_PASSWORD, `soalin-admin:${expStr}`);
+  return safeStrEq(sig, expected);
+}
+
 const BANK_MIME_BY_EXT = {
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
@@ -95,17 +139,71 @@ export function isValidBankPath(subpath) {
   return subpath === "index.json" || subpath === "stacks.json" || /^(packages|images)\/[^?#\r\n\\]+$/.test(subpath);
 }
 
-async function handleBankProxy(subpath, env, cors) {
+async function fetchBankRaw(subpath, env) {
+  const headers = { "User-Agent": "soalin-worker" };
+  if (env.BANK_TOKEN) headers.Authorization = `Bearer ${env.BANK_TOKEN}`;
+  const encodedPath = subpath.split("/").map(encodeURIComponent).join("/");
+  return fetch(BANK_RAW_BASE + encodedPath, { headers, signal: AbortSignal.timeout(15000) });
+}
+
+async function getBankIndexCached(env) {
+  const now = Date.now();
+  if (cachedBankIndex && now - cachedBankIndexAt < BANK_INDEX_CACHE_MS) return cachedBankIndex;
+  const res = await fetchBankRaw("index.json", env);
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (data && Array.isArray(data.packages)) {
+    cachedBankIndex = data;
+    cachedBankIndexAt = now;
+  }
+  return data;
+}
+
+async function handleBankProxy(subpath, env, cors, isAdmin) {
   if (!isValidBankPath(subpath)) {
     return new Response(JSON.stringify({ error: "Path bank tidak valid." }), {
       status: 400,
       headers: { ...cors, "Content-Type": "application/json" },
     });
   }
-  const headers = { "User-Agent": "soalin-worker" };
-  if (env.BANK_TOKEN) headers.Authorization = `Bearer ${env.BANK_TOKEN}`;
-  const encodedPath = subpath.split("/").map(encodeURIComponent).join("/");
-  const ghRes = await fetch(BANK_RAW_BASE + encodedPath, { headers, signal: AbortSignal.timeout(15000) });
+
+  // Gate paket premium di server bila ADMIN_PASSWORD sudah dikonfigurasi di Cloudflare.
+  const gateActive = !!(env && env.ADMIN_PASSWORD);
+  if (gateActive && subpath === "index.json") {
+    const idx = await getBankIndexCached(env);
+    if (!idx) {
+      return new Response(JSON.stringify({ error: "Bank error: gagal memuat index." }), {
+        status: 502,
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+    const filtered = isAdmin
+      ? idx
+      : { ...idx, packages: idx.packages.filter((p) => (p.tier || "reguler") === "reguler") };
+    return new Response(JSON.stringify(filtered), {
+      status: 200,
+      headers: {
+        ...cors,
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": isAdmin ? "private, max-age=60" : "public, max-age=60",
+      },
+    });
+  }
+
+  if (gateActive && !isAdmin && subpath.startsWith("packages/")) {
+    const idx = await getBankIndexCached(env);
+    if (idx && Array.isArray(idx.packages)) {
+      const pkg = idx.packages.find((p) => p.file === subpath);
+      if (pkg && (pkg.tier || "reguler") !== "reguler") {
+        return new Response(JSON.stringify({ error: "Paket premium memerlukan akses admin." }), {
+          status: 403,
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+    }
+  }
+
+  const ghRes = await fetchBankRaw(subpath, env);
   if (!ghRes.ok) {
     return new Response(JSON.stringify({ error: `Bank error ${ghRes.status}` }), {
       status: ghRes.status === 404 ? 404 : 502,
@@ -122,7 +220,7 @@ async function handleBankProxy(subpath, env, cors) {
     headers: {
       ...cors,
       "Content-Type": contentType,
-      "Cache-Control": isJson ? "public, max-age=60" : "public, max-age=86400",
+      "Cache-Control": isJson ? "private, max-age=60" : "public, max-age=86400",
     },
   });
 }
@@ -152,12 +250,31 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : "https://dotleav.github.io",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-Turnstile-Token",
+      "Access-Control-Allow-Headers": "Content-Type, X-Turnstile-Token, X-Admin-Token, Authorization",
     };
     const json = (body, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    if (req.method === "POST" && url.pathname === "/admin/login") {
+      if (!ALLOWED.includes(origin)) return json({ error: "Origin tidak diizinkan." }, 403);
+      const ip = req.headers.get("cf-connecting-ip") || "unknown";
+      if (!(await checkRateLimit(ip, env))) {
+        return new Response(JSON.stringify({ error: "Terlalu banyak percobaan, tunggu sebentar." }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json", "Retry-After": "10" },
+        });
+      }
+      if (!env || !env.ADMIN_PASSWORD) {
+        return json({ ok: false, error: "ADMIN_PASSWORD belum diset di server." }, 501);
+      }
+      const { password = "" } = await req.json().catch(() => ({}));
+      if (typeof password !== "string" || !safeStrEq(password, env.ADMIN_PASSWORD)) {
+        return json({ ok: false, error: "Password admin salah." }, 403);
+      }
+      const token = await createAdminToken(env.ADMIN_PASSWORD);
+      return json({ ok: true, token });
+    }
 
     if (req.method === "GET" && url.pathname.startsWith("/bank/")) {
       const ip = req.headers.get("cf-connecting-ip") || "unknown";
@@ -166,8 +283,12 @@ export default {
           status: 429, headers: { ...cors, "Content-Type": "application/json", "Retry-After": "10" },
         });
       }
+      const authHeader = req.headers.get("authorization") || "";
+      const adminToken = req.headers.get("x-admin-token")
+        || (authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "");
+      const isAdmin = await verifyAdminToken(adminToken, env);
       const subpath = decodeURIComponent(url.pathname.slice("/bank/".length));
-      return handleBankProxy(subpath, env, cors);
+      return handleBankProxy(subpath, env, cors, isAdmin);
     }
 
     if (req.method === "GET") {
