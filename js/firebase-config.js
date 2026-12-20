@@ -11,3 +11,6 @@ const FIREBASE_CONFIG = {
   appId: "1:780278064213:web:33da29c1f9961335f360dc",
   measurementId: "G-02F45YQ0R6",
 };
+
+// Site key publik Firebase App Check (Fraud Defense / reCAPTCHA Enterprise)
+const FIREBASE_APPCHECK_SITE_KEY = "6LdHpkwuAAAAADfu7kw3LkTm1ZVgDxWKQPv1_Mwp";

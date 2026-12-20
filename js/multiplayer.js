@@ -77,6 +77,20 @@ function mpInit() {
       return;
     }
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    if (
+      typeof firebase.appCheck === "function" &&
+      typeof FIREBASE_APPCHECK_SITE_KEY === "string" &&
+      FIREBASE_APPCHECK_SITE_KEY
+    ) {
+      try {
+        firebase.appCheck().activate(
+          new firebase.appCheck.ReCaptchaEnterpriseProvider(FIREBASE_APPCHECK_SITE_KEY),
+          true
+        );
+      } catch (e) {
+        console.warn("App Check gagal diaktifkan:", e);
+      }
+    }
     firebase.database().ref(".info/serverTimeOffset").on("value", (s) => { mpServerOffset = s.val() || 0; });
     firebase.auth().onAuthStateChanged((user) => {
       if (user) { mpUid = user.uid; resolve(user.uid); }

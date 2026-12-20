@@ -1,7 +1,7 @@
 // Offline-first PWA service worker (ramah Safari iOS & Android).
 // - Navigation (HTML): network-first, fallback ke cache index.html.
 // - Aset statis lokal (CSS/JS/gambar/font/audio): stale-while-revalidate.
-const CACHE = "soalin-v35";
+const CACHE = "soalin-v36";
 
 const PRECACHE_URLS = [
   "./",
