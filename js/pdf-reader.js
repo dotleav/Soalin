@@ -189,6 +189,8 @@ function loadPdfJs() {
     pdfjsPromise = new Promise((res, rej) => {
       const s = document.createElement("script");
       s.src = PDFJS_BASE + "pdf.min.js";
+      s.integrity = "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e";
+      s.crossOrigin = "anonymous";
       s.onload = () => {
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + "pdf.worker.min.js";
         res(window.pdfjsLib);

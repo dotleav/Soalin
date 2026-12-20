@@ -13,3 +13,4 @@ android/*.keystore
 android/app/google-services.json
 desktop/release/
 desktop/Microsoft/
+.wrangler/
