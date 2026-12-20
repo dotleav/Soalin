@@ -53,7 +53,8 @@ function renderHeaderZone() {
 
       <div class="modeBar">
         <div class="modeBarInner">
-          <button class="hideToggleBtn${headerHidden ? " active" : ""}" id="hideHeaderBtn" title="Sembunyikan header" aria-label="Sembunyikan header">
+          <button type="button" class="menuTriggerBtn" id="drawerOpenBtn" data-tip="Menu" data-tip-pos="bottom" aria-label="Buka menu">${svgIcon("menu")}</button>
+          <button class="hideToggleBtn${headerHidden ? " active" : ""}" id="hideHeaderBtn" data-tip="Sembunyikan header" data-tip-pos="bottom" title="Sembunyikan header" aria-label="Sembunyikan header">
             <span class="arrow">${svgIcon("chevron-up")}</span>
           </button>
           <button type="button" class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" aria-pressed="${!isMuted}" aria-label="${isMuted ? "Nyalakan suara" : "Matikan suara"}" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>

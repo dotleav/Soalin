@@ -20,27 +20,50 @@ function attachBiasaFilterHandlers(root = app) {
 function render() {
   syncThemeClass();
 
+  const tabBarHtml = typeof renderPkgTabBar === "function" ? renderPkgTabBar() : "";
+  const drawerHtml = typeof renderDrawerHtml === "function" ? renderDrawerHtml() : "";
+  const busyHtml = typeof renderBusyToast === "function" ? renderBusyToast() : "";
+
   if (mpScreen) {
-    app.innerHTML = renderMultiplayerScreen();
+    app.innerHTML = renderMultiplayerScreen() + drawerHtml + busyHtml;
     attachMultiplayerHandlers();
+    if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
+    return;
+  }
+
+  if (typeof studioOpen !== "undefined" && studioOpen && typeof renderStudioScreen === "function") {
+    app.innerHTML = tabBarHtml + renderStudioScreen() + drawerHtml + busyHtml;
+    attachStudioHandlers();
+    if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
+    if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
+    return;
+  }
+
+  if (typeof settingsOpen !== "undefined" && settingsOpen && typeof renderSettingsScreen === "function") {
+    app.innerHTML = tabBarHtml + renderSettingsScreen() + drawerHtml + busyHtml;
+    attachSettingsScreenHandlers();
+    if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
+    if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
     return;
   }
 
   if (pickerOpen || !allQuestions || allQuestions.length === 0) {
-    app.innerHTML = renderPickerScreen();
+    app.innerHTML = tabBarHtml + renderPickerScreen() + drawerHtml + busyHtml;
     attachPickerHandlers();
+    if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
+    if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
     if (theme === "p5") requestAnimationFrame(p5ApplyRansom);
     return;
   }
 
-  let html = renderHeaderZone();
+  let html = tabBarHtml + renderHeaderZone();
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     html += `<div class="offlineBar">Offline — kuis tersimpan tetap bisa dipakai</div>`;
   }
   html += `<main class="wrap" id="mainContent" tabindex="-1">`;
 
   if (quizMode === "biasa") {
-    html += biasaLoaded ? renderBiasaMode() : `<div class="empty">Memuat soal\u2026</div>`;
+    html += biasaLoaded ? renderBiasaMode() : `<div class="empty"><span class="soalinSpinner lg"></span><br>Memuat soal\u2026</div>`;
   } else {
     if (tentamenState === "setup") html += renderTentamenSetup();
     else if (tentamenState === "running") html += (cbtActive() ? renderCbtRunning() : renderTentamenRunning());
@@ -49,8 +72,9 @@ function render() {
 
   html += `</main>`;
   if (quizMode === "biasa") {
-    html += `<button class="scrollTopBtn" id="scrollTopBtn" aria-label="Kembali ke atas" title="Kembali ke atas">${svgIcon("chevron-up")}</button>`;
+    html += `<button class="scrollTopBtn" id="scrollTopBtn" data-tip="Kembali ke atas" aria-label="Kembali ke atas" title="Kembali ke atas">${svgIcon("chevron-up")}</button>`;
   }
+  html += drawerHtml + busyHtml;
   // Simpen posisi scroll sebelum innerHTML diganti — app.innerHTML = html
   // ngganti seluruh subtree, dan browser bisa "lompat" balik ke atas
   // sesaat. Ini salah satu sumber "blink" paling kerasa di Mode Latihan
@@ -59,6 +83,8 @@ function render() {
   app.innerHTML = html;
   window.scrollTo(0, prevScrollY);
   attachHandlers();
+  if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
+  if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
   fitPkgTitle();
   if (theme === "p5") requestAnimationFrame(p5ApplyRansom);
 }
@@ -135,6 +161,8 @@ function attachHandlers() {
     });
   });
 
+  const drawerOpenBtn = document.getElementById("drawerOpenBtn");
+  if (drawerOpenBtn) drawerOpenBtn.addEventListener("click", () => { drawerOpen = true; render(); });
   const hideBtn = document.getElementById("hideHeaderBtn");
   if (hideBtn) hideBtn.addEventListener("click", () => { headerHidden = !headerHidden; render(); });
 
@@ -643,6 +671,7 @@ document.addEventListener("keydown", (e) => {
     if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) { mixedCbtOpen = false; render(); releaseModalFocus(); return; }
     if (typeof statsModalOpen !== "undefined" && statsModalOpen) { statsModalOpen = false; render(); releaseModalFocus(); return; }
     if (typeof tagModalId !== "undefined" && tagModalId) { tagModalId = null; render(); releaseModalFocus(); return; }
+    if (typeof drawerOpen !== "undefined" && drawerOpen) { drawerOpen = false; render(); return; }
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || "";
@@ -734,6 +763,85 @@ window.addEventListener("scroll", () => {
   const btn = document.getElementById("scrollTopBtn");
   if (btn) btn.classList.toggle("visible", window.scrollY > 420);
 }, { passive: true });
+
+// ── Back button / gestur Back (Android, Web, Windows) ──────────────────────
+function isAtAppRoot() {
+  return !mpScreen
+    && !(typeof studioOpen !== "undefined" && studioOpen)
+    && !(typeof settingsOpen !== "undefined" && settingsOpen)
+    && !(typeof drawerOpen !== "undefined" && drawerOpen)
+    && !(typeof adminGateOpen !== "undefined" && adminGateOpen)
+    && !(typeof mixedCbtOpen !== "undefined" && mixedCbtOpen)
+    && !(typeof statsModalOpen !== "undefined" && statsModalOpen)
+    && !(typeof tagModalId !== "undefined" && tagModalId)
+    && !document.getElementById("kbdHelpModal")
+    && pickerOpen;
+}
+function handleAppBack() {
+  if (document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return true; }
+  if (typeof drawerOpen !== "undefined" && drawerOpen) { drawerOpen = false; render(); return true; }
+  if (typeof adminGateOpen !== "undefined" && adminGateOpen) { adminGateOpen = false; render(); releaseModalFocus(); return true; }
+  if (typeof tagModalId !== "undefined" && tagModalId) { tagModalId = null; render(); releaseModalFocus(); return true; }
+  if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) { mixedCbtOpen = false; render(); releaseModalFocus(); return true; }
+  if (typeof statsModalOpen !== "undefined" && statsModalOpen) { statsModalOpen = false; render(); releaseModalFocus(); return true; }
+  if (typeof studioOpen !== "undefined" && studioOpen) {
+    if (typeof studioEditingIdx !== "undefined" && studioEditingIdx !== null) {
+      studioEditingIdx = null;
+      render();
+      return true;
+    }
+    if (typeof studioRecId !== "undefined" && studioRecId) {
+      openStudioHome();
+      return true;
+    }
+    closeStudio();
+    return true;
+  }
+  if (typeof settingsOpen !== "undefined" && settingsOpen) {
+    settingsOpen = false;
+    pickerOpen = true;
+    render();
+    return true;
+  }
+  if (mpScreen) {
+    mpScreen = null;
+    pickerOpen = true;
+    render();
+    return true;
+  }
+  if (!pickerOpen && allQuestions && allQuestions.length) {
+    pickerOpen = true;
+    render();
+    return true;
+  }
+  return false;
+}
+let backGuardArmed = false;
+function syncBackGuard() {
+  if (typeof history === "undefined" || !history.pushState) return;
+  if (!isAtAppRoot() && !backGuardArmed) {
+    history.pushState({ soalinGuard: true }, "");
+    backGuardArmed = true;
+  }
+}
+window.addEventListener("popstate", () => {
+  backGuardArmed = false;
+  const handled = handleAppBack();
+  if (handled && !isAtAppRoot()) {
+    syncBackGuard();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.altKey && e.key === "ArrowLeft") {
+    if (handleAppBack()) e.preventDefault();
+  }
+});
+const _origRenderForBack = render;
+render = function () {
+  _origRenderForBack();
+  syncBackGuard();
+};
+
 boot();
 
 document.addEventListener("click", (e) => {

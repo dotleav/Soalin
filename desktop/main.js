@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, protocol, session, shell } = require("electron");
 const fs = require("fs");
 const path = require("path");
+const { checkForUpdates } = require("./updater");
 
 const APP_SCHEME = "app";
 const APP_HOST = "soalin";
@@ -141,6 +142,11 @@ function buildMenu(win) {
     {
       label: "Soalin",
       submenu: [
+        {
+          label: "Cek Update",
+          click: () => checkForUpdates(win, { manual: true }),
+        },
+        { type: "separator" },
         { role: "reload", accelerator: "CmdOrCtrl+R" },
         { role: "forceReload", accelerator: "CmdOrCtrl+Shift+R" },
         { type: "separator" },
@@ -273,6 +279,9 @@ if (!gotLock) {
     );
 
     mainWindow = createWindow();
+
+    // Check for newer Windows releases on GitHub shortly after launch.
+    setTimeout(() => checkForUpdates(mainWindow, { manual: false }), 4000);
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {

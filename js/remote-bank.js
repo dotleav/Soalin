@@ -107,7 +107,7 @@ async function loadRemoteIndex() {
   const allowed = getAllowedBankTiers();
   return idx.packages
     .filter((p) => allowed.includes(p.tier || "reguler"))
-    .map((p) => (p.tier && p.tier !== "reguler" ? { ...p, category: "⭐ " + p.category } : p));
+    .map((p) => ({ ...p, isDevPkg: !!(p.tier && p.tier !== "reguler") }));
 }
 
 // Gambar di JSON disimpan relatif ("images/packages/...") seperti di app lokal.

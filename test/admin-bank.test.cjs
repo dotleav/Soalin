@@ -59,7 +59,8 @@ test("Admin mode off hanya memuat paket reguler, Admin mode on memuat reguler + 
   const adminList = await ctx.loadRemoteIndex();
   assert.equal(adminList.length, 2);
   assert.equal(adminList[1].id, "prem-1");
-  assert.equal(adminList[1].category, "⭐ Neuro");
+  assert.equal(adminList[1].category, "Neuro");
+  assert.equal(adminList[1].isDevPkg, true);
 
   ctx.activePackage = adminList[1];
   ctx.allQuestions = [{ id: "q1" }];

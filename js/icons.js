@@ -40,6 +40,16 @@ const ICON_PATHS = {
   sword: '<path d="M14.5 4.5h5v5L10 19l-4-4z"/><path d="M4.5 19.5 8 16M12 12l-2 2"/>',
   brand: '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h-1A2.5 2.5 0 0 1 3 13.5v-7z"/><path d="M9.6 9.3a2.4 2.4 0 1 1 3.4 2.2c-.6.3-1 .8-1 1.5M12 14.6v.1"/>',
   eye: '<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3 5 4"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  studio: '<path d="M4 20h4l10.5-10.5-4-4L4 16v4z"/><path d="M13 7l4 4"/><path d="M14 20h6"/>',
+  "arrow-up": '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
+  "arrow-down": '<path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/>',
+  dev: '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/>',
 };
 function svgIcon(name) {
   const d = ICON_PATHS[name];

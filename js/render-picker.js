@@ -109,10 +109,10 @@ function renderSettingsCard() {
       <div class="settingsGroup">
         <div class="settingsRow">
           <div class="settingsRowText">
-            <span class="settingsRowTitle">${svgIcon("key")} Admin mode</span>
+            <span class="settingsRowTitle">${svgIcon("dev")} Dev Mode</span>
             <span class="settingsRowDesc">${adminOn ? "Active" : "Deactive"}</span>
           </div>
-          <button type="button" role="switch" aria-checked="${adminOn}" class="settingsSwitch${adminOn ? " active" : ""}" id="adminModeToggleBtn" aria-label="Admin mode"><span class="settingsSwitchThumb"></span></button>
+          <button type="button" role="switch" aria-checked="${adminOn}" class="settingsSwitch${adminOn ? " active" : ""}" id="adminModeToggleBtn" aria-label="Dev Mode"><span class="settingsSwitchThumb"></span></button>
         </div>
         <div class="settingsRow settingsRow-col">
           <div class="settingsRowText">
@@ -159,6 +159,7 @@ function renderCustomCard() {
           </div>
           ${menuOpen ? `
           <div class="customActionDrawer">
+            <button type="button" class="customActBtn" data-studio-open="${escapeAttr(rec.id)}" data-tip="Edit soal di S.Studio">${svgIcon("pen")} S.Studio</button>
             <button type="button" class="customActBtn" data-tag-custom="${escapeAttr(rec.id)}">${svgIcon("folder")} ${rec.tag ? "Ubah Tag" : "Tambah Tag"}</button>
             <button type="button" class="customActBtn" data-dl-csv="${escapeAttr(rec.id)}">${AI_DL_ICON} CSV</button>
             <button type="button" class="customActBtn" data-dl-quiz="${escapeAttr(rec.id)}">${AI_DL_ICON} .docx</button>
@@ -274,10 +275,17 @@ function renderPickerScreen() {
 
   let html = `
     <main class="wrap">
+      <div class="pickerTopBar">
+        <button type="button" class="menuTriggerBtn" id="drawerOpenBtn" data-tip="Menu (S.Studio, Mode, Pengaturan)" data-tip-pos="bottom" aria-label="Buka menu">${svgIcon("menu")}</button>
+        <div class="pickerTopActions">
+          <button type="button" class="pickerIconBtn" id="pickerStudioQuickBtn" data-tip="Buka S.Studio" data-tip-pos="bottom" aria-label="Buka S.Studio">${svgIcon("studio")}</button>
+          <button type="button" class="pickerIconBtn" id="statsModalBtn" data-tip="Statistik" data-tip-pos="bottom" aria-label="Statistik">${svgIcon("award")}</button>
+          <button type="button" class="pickerIconBtn" id="pickerSettingsJump" data-tip="Pengaturan" data-tip-pos="bottom" aria-label="Pengaturan">${svgIcon("settings")}</button>
+        </div>
+      </div>
       <div class="pickerHeader">
         <h1 class="brandH1">Soalin<span class="brandMark">${svgIcon("brand")}</span></h1>
         <p class="pickerSub">${packageManifest.length ? "Belajar? Kau?" : "Upload file .docx untuk dijadikan kuis."}</p>
-        <button type="button" class="pickerSettingsJump" id="pickerSettingsJump">${svgIcon("settings")} Pengaturan</button>
       </div>
       <div class="pickerQuickRow">
         ${(activePackage && allQuestions.length) ? `
@@ -306,13 +314,6 @@ function renderPickerScreen() {
           <span class="quickActionMeta">
             <span class="quickActionTitle">${svgIcon("shuffle")} CBT Gabungan</span>
             <span class="quickActionSub">Mix beberapa paket</span>
-          </span>
-          <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
-        </button>
-        <button class="quickActionCard" id="statsModalBtn">
-          <span class="quickActionMeta">
-            <span class="quickActionTitle">${svgIcon("award")} Statistik</span>
-            <span class="quickActionSub">Akurasi &amp; riwayat skor</span>
           </span>
           <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
         </button>
@@ -347,17 +348,18 @@ function renderPickerScreen() {
   categories.forEach((cat) => {
     const isOpen = expandedCategories.has(cat);
     const pkgs = grouped[cat];
+    const hasDevPkg = pkgs.some((p) => p.isDevPkg || (p.tier && p.tier !== "reguler"));
     html += `
       <div class="categoryGroup">
         <button class="categoryHeader${isOpen ? " open" : ""}" data-cat="${escapeAttr(cat)}">
-          <span class="catName">${escapeHtml(cat)}</span>
+          <span class="catName">${hasDevPkg ? `${svgIcon("dev")} ` : ""}${escapeHtml(cat)}</span>
           <span class="catMeta">${pkgs.length} paket</span>
           <span class="catArrow">${isOpen ? svgIcon("chevron-up") : svgIcon("chevron-down")}</span>
         </button>
         <div class="categoryBody${isOpen ? " open" : ""}">
           ${pkgs.map((p) => `
             <button class="packageItem${activePackage && activePackage.id === p.id ? " active" : ""}" data-pkg="${escapeAttr(p.id)}">
-              <span class="pkgTitle">${escapeHtml(p.title)}</span>
+              <span class="pkgTitle">${(p.isDevPkg || (p.tier && p.tier !== "reguler")) ? `${svgIcon("dev")} ` : ""}${escapeHtml(p.title)}</span>
               ${(() => { const pr = getPkgProgressInfo(p); return `<span class="pkgMeta">${p.count} soal${p.convertedAt ? " \u00B7 " + formatDateShort(p.convertedAt) : ""}${pr ? ` <span class="pkgProgBadge${pr.pct >= 100 ? " done" : ""}">${pr.ans}/${pr.total} (${pr.pct}%)</span>` : ""}</span>`; })()}
             </button>
           `).join("")}
@@ -367,7 +369,6 @@ function renderPickerScreen() {
   });
 
   html += `</div>`;
-  html += renderSettingsCard();
   if (allQuestions.length) {
     html += `<button class="pickerCloseBtn iconBtn" id="pickerCloseBtn" title="Kembali ke paket saat ini" aria-label="Kembali ke paket saat ini">${svgIcon("chevron-left")} <span class="lbl">Kembali ke paket saat ini</span></button>`;
   }
@@ -377,7 +378,7 @@ function renderPickerScreen() {
       <div class="kbdModalBackdrop" id="adminGateBackdrop" role="dialog" aria-modal="true" aria-labelledby="adminGateTitle">
         <div class="kbdModal adminGateModal">
           <div class="kbdModalHead">
-            <span id="adminGateTitle">${svgIcon("key")} Admin mode</span>
+            <span id="adminGateTitle">${svgIcon("dev")} Dev Mode</span>
             <button type="button" class="kbdModalClose" id="adminGateCloseBtn" aria-label="Tutup">&times;</button>
           </div>
           <input id="adminGateInput" class="adminGateInput" type="password" placeholder="Masukkan password\u2026" autocomplete="current-password" />
@@ -544,7 +545,7 @@ function attachPickerHandlers() {
   };
   if (pkgSearchInput) {
     pkgSearchInput.addEventListener("input", () => applyPkgSearch(pkgSearchInput.value));
-    if (pickerSearchQuery) applyPkgSearch(pickerSearchInput.value);
+    if (pickerSearchQuery) applyPkgSearch(pkgSearchInput.value);
   }
   attachAnswertoneHandlers();
 
@@ -744,7 +745,14 @@ function attachPickerHandlers() {
   });
 
   const pickerSettingsJump = document.getElementById("pickerSettingsJump");
-  if (pickerSettingsJump) pickerSettingsJump.addEventListener("click", () => { const sc = document.getElementById("settingsCard"); if (sc) sc.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  if (pickerSettingsJump) pickerSettingsJump.addEventListener("click", () => { settingsOpen = true; studioOpen = false; pickerOpen = false; render(); });
+  const drawerOpenBtn = document.getElementById("drawerOpenBtn");
+  if (drawerOpenBtn) drawerOpenBtn.addEventListener("click", () => { drawerOpen = true; render(); });
+  const pickerStudioQuickBtn = document.getElementById("pickerStudioQuickBtn");
+  if (pickerStudioQuickBtn) pickerStudioQuickBtn.addEventListener("click", () => { if (typeof openStudioHome === "function") openStudioHome(); });
+  app.querySelectorAll("[data-studio-open]").forEach((btn) => {
+    btn.addEventListener("click", () => { if (typeof openStudioQuiz === "function") openStudioQuiz(btn.dataset.studioOpen); });
+  });
   const statsModalBtn = document.getElementById("statsModalBtn");
   if (statsModalBtn) statsModalBtn.addEventListener("click", () => { statsModalOpen = true; render(); });
   const closeStats = () => { statsModalOpen = false; render(); if (typeof releaseModalFocus === "function") releaseModalFocus(); };

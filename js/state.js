@@ -38,6 +38,59 @@ let adminGateOpen = false; // true = modal password Admin mode lagi kebuka
 let mixedCbtOpen = false;
 let statsModalOpen = false;
 let tagModalId = null; // id custom quiz saat modal ubah folder/tag lagi kebuka
+let drawerOpen = false; // hamburger slide-out menu
+let studioOpen = false; // S.Studio editor soal .docx
+let settingsOpen = false; // halaman Pengaturan penuh (bukan scroll shortcut)
+let busyLabel = ""; // indikator spinner global
+const OPEN_TABS_KEY = "soalin_open_tabs";
+function loadOpenTabs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OPEN_TABS_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((t) => t && typeof t.pkgId === "string") : [];
+  } catch { return []; }
+}
+let openTabs = loadOpenTabs();
+function saveOpenTabs() {
+  try { localStorage.setItem(OPEN_TABS_KEY, JSON.stringify(openTabs)); } catch { /* noop */ }
+}
+function addOpenTab(pkg) {
+  if (!pkg || !pkg.id) return;
+  const idx = openTabs.findIndex((t) => t.pkgId === pkg.id);
+  const entry = { pkgId: pkg.id, title: pkg.title || pkg.id, count: pkg.count || 0 };
+  if (idx >= 0) openTabs[idx] = { ...openTabs[idx], ...entry };
+  else openTabs.push(entry);
+  if (openTabs.length > 8) openTabs = openTabs.slice(-8);
+  saveOpenTabs();
+}
+function updateOpenTabMeta(pkgId, patch) {
+  const idx = openTabs.findIndex((t) => t.pkgId === pkgId);
+  if (idx < 0) return;
+  openTabs[idx] = { ...openTabs[idx], ...patch };
+  saveOpenTabs();
+}
+function findPackageById(pkgId) {
+  if (!pkgId) return null;
+  if (isCustomId(pkgId)) {
+    const rec = customRec(pkgId.slice(CUSTOM_PREFIX.length));
+    return rec ? customPkg(rec) : null;
+  }
+  return packageManifest.find((p) => p.id === pkgId) || null;
+}
+function closeOpenTab(pkgId) {
+  openTabs = openTabs.filter((t) => t.pkgId !== pkgId);
+  saveOpenTabs();
+  if (activePackage && activePackage.id === pkgId) {
+    const nextTab = openTabs[openTabs.length - 1];
+    const nextPkg = nextTab ? findPackageById(nextTab.pkgId) : null;
+    if (nextPkg) {
+      selectPackage(nextPkg).then(() => render());
+    } else {
+      activePackage = null;
+      allQuestions = [];
+      pickerOpen = true;
+    }
+  }
+}
 let mixedCbtSelected = new Set();
 let mixedCbtCount = 50;
 let mixedCbtMinutes = 90;
@@ -140,6 +193,7 @@ async function selectPackage(pkg) {
     allQuestions = [];
   }
   activePackage = pkg;
+  addOpenTab(pkg);
   try { localStorage.setItem(ACTIVE_PKG_KEY, pkg.id); } catch { /* noop */ }
   resetQuizStateForNewPackage();
   initBiasa();
@@ -372,9 +426,14 @@ addEventListener("drop", (e) => {
   e.preventDefault();
   document.body.classList.remove("dragging");
   if (!e.dataTransfer.files.length) return;
-  // Zona AI (data-drop="ai") → AI builder; selain itu → kuis custom biasa.
-  if (e.target.closest?.("[data-drop=ai]")) handleUpload(e.dataTransfer.files);
-  else handleDocx(e.dataTransfer.files);
+  // Zona Studio → buka di S.Studio; zona AI → AI builder; selain itu → kuis custom biasa.
+  if ((typeof studioOpen !== "undefined" && studioOpen || e.target.closest?.("[data-drop=studio]")) && typeof studioHandleDropFiles === "function") {
+    studioHandleDropFiles(e.dataTransfer.files);
+  } else if (e.target.closest?.("[data-drop=ai]")) {
+    handleUpload(e.dataTransfer.files);
+  } else {
+    handleDocx(e.dataTransfer.files);
+  }
 });
 
 // ── Init Mode Latihan dari localStorage ──────────────────────────────────
