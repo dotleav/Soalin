@@ -126,6 +126,78 @@ async function aiCall(system, user, maxTokens = 4000, task = "chat") {
   throw lastErr || new Error("Gagal menghubungi AI.");
 }
 
+async function aiCallStream(system, user, maxTokens = 1000, task = "chat", onDelta = null) {
+  const timeoutMs = (task === "recon" || task === "generate") ? 105000 : 40000;
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const turnstileToken = await getTurnstileToken();
+    const res = await fetch(AI_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ system, user, maxTokens, task, stream: true, ...(turnstileToken ? { turnstileToken } : {}) }),
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `AI tidak merespons (${res.status}).`);
+    }
+    const ctype = (res.headers?.get?.("content-type") || "").toLowerCase();
+    if (!ctype.includes("text/event-stream") || !res.body || typeof res.body.getReader !== "function") {
+      const data = await res.json().catch(() => ({}));
+      if (typeof data.text === "string") {
+        if (onDelta && data.text) onDelta(data.text);
+        return data.text;
+      }
+      throw new Error(data.error || "Format balasan AI tidak valid.");
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    let full = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() || "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(payload);
+          const delta = parsed?.choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta) {
+            full += delta;
+            if (onDelta) onDelta(full);
+          }
+        } catch { /* abaikan chunk SSE tidak lengkap */ }
+      }
+    }
+    if (buf.trim().startsWith("data:")) {
+      const payload = buf.trim().slice(5).trim();
+      if (payload && payload !== "[DONE]") {
+        try {
+          const parsed = JSON.parse(payload);
+          const delta = parsed?.choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta) {
+            full += delta;
+            if (onDelta) onDelta(full);
+          }
+        } catch { /* abaikan sisa buffer */ }
+      }
+    }
+    return full;
+  } catch (e) {
+    if (e && e.name === "AbortError") throw new Error("Permintaan AI timeout, coba lagi.");
+    throw e instanceof Error ? e : new Error("Gagal menghubungi AI.");
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function aiJson(text) {
   const s = String(text).replace(/```(?:json)?/gi, "");
   const a = s.indexOf("{"), b = s.lastIndexOf("}");
@@ -910,7 +982,21 @@ async function sendAiChat(qid, userText) {
     const { ctx } = aiQuestionContext(q, qid);
     const history = prev.slice(-4).map((m) => `${m.role === "user" ? "U" : "A"}: ${String(m.text).slice(0, 300)}`).join("\n");
     const prompt = `${ctx}${history ? `\n\nChat:\n${history}` : ""}\n\nU: ${msg}\nJawab singkat (maks 120 kata).`;
-    const text = await aiCall("Tutor kedokteran. Jawab singkat, akurat, bahasa Indonesia. Tanpa heading besar.", prompt, 350, "chat");
+    const updateStreamBubble = (partial) => {
+      if (typeof document === "undefined") return;
+      const wrap = Array.from(document.querySelectorAll("[data-ai-msgs-qid]")).find((el) => el.getAttribute("data-ai-msgs-qid") === String(qid));
+      if (!wrap) return;
+      const typing = wrap.querySelector(".aiChatTyping");
+      if (typing) typing.remove();
+      let bubble = wrap.querySelector(".aiChatBubble.assistant.streaming");
+      if (!bubble) {
+        bubble = document.createElement("div");
+        bubble.className = "aiChatBubble assistant streaming";
+        wrap.appendChild(bubble);
+      }
+      bubble.innerHTML = typeof formatAiTextHtml === "function" ? formatAiTextHtml(partial) : partial;
+    };
+    const text = await aiCallStream("Tutor kedokteran. Jawab singkat, akurat, bahasa Indonesia. Tanpa heading besar.", prompt, 350, "chat", updateStreamBubble);
     const clean = String(text || "").trim();
     if (!clean) throw new Error("Balasan AI kosong.");
     aiExplainCache[key] = [...aiExplainThreadOf(qid), { role: "assistant", text: clean }].slice(-20);

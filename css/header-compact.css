@@ -102,7 +102,7 @@ body.p5 .quizMoreItem.active { background: #ff0022; color: #fff; border-color: #
 body.p5 .quizMoreItem.active .quizMoreItemIcon { color: #fff; }
 body.darkv2 .quizMorePopover, body.lightv2 .quizMorePopover { box-shadow: none; border-width: 1px; }
 @media (max-width: 959px) {
-  .modeBarDesktopTool, #hideHeaderBtn { display: none !important; }
+  .modeBarDesktopTool, .modeBar #hideHeaderBtn { display: none !important; }
   .pillBtn { padding: 0 11px !important; font-size: 0.8rem !important; }
 }
 @media (max-width: 480px) {

@@ -232,7 +232,7 @@ function aiExplainBoxHtml(qid) {
       <div class="aiExplainBox">
         <div class="tag">${svgIcon("sparkle")} Tanya AI</div>
         ${suggestHtml}
-        <div class="aiChatMsgs">
+        <div class="aiChatMsgs" data-ai-msgs-qid="${escapeAttr(qid)}">
           ${msgsHtml}
           ${busy ? `<div class="aiChatTyping">Menjelaskan…</div>` : ""}
         </div>
