@@ -39,6 +39,7 @@ let mixedCbtOpen = false;
 let statsModalOpen = false;
 let tagModalId = null; // id custom quiz saat modal ubah folder/tag lagi kebuka
 let drawerOpen = false; // hamburger slide-out menu
+let quizMoreOpen = false; // popover opsi kuis (layar kecil)
 let studioOpen = false; // S.Studio editor soal .docx
 let settingsOpen = false; // halaman Pengaturan penuh (bukan scroll shortcut)
 let busyLabel = ""; // indikator spinner global
@@ -637,15 +638,25 @@ function setDailyTarget(n) {
 
 // ── Spaced Repetition (SM-2) ──────────────────────────────────────────────
 const SRS_KEY = "soalin_srs_v1";
+let _srsCache = null;
+let _srsCacheRaw = null;
 function srsLoad() {
   try {
     const raw = localStorage.getItem(SRS_KEY);
+    if (_srsCache && raw === _srsCacheRaw) return _srsCache;
     const p = raw ? JSON.parse(raw) : {};
-    return p && typeof p === "object" ? p : {};
+    _srsCacheRaw = raw;
+    _srsCache = p && typeof p === "object" ? p : {};
+    return _srsCache;
   } catch { return {}; }
 }
 function srsSave(map) {
-  try { localStorage.setItem(SRS_KEY, JSON.stringify(map)); } catch { /* noop */ }
+  _srsCache = map && typeof map === "object" ? map : {};
+  try {
+    const raw = JSON.stringify(_srsCache);
+    _srsCacheRaw = raw;
+    localStorage.setItem(SRS_KEY, raw);
+  } catch { /* noop */ }
 }
 function srsKey(qid, pkgId = activePackage?.id) {
   return `${pkgId || "global"}::${qid}`;
@@ -670,8 +681,9 @@ function srsRate(qid, quality, pkgId = activePackage?.id) {
   srsSave(map);
   return map[k];
 }
-function srsIsDue(qid, now = Date.now(), pkgId = activePackage?.id) {
-  const rec = srsGet(qid, pkgId);
+function srsIsDue(qid, now = Date.now(), pkgId = activePackage?.id, preloadedMap = null) {
+  const map = preloadedMap || srsLoad();
+  const rec = map[srsKey(qid, pkgId)] || null;
   return !!(rec && rec.due <= now);
 }
 function srsDueCount(questions, now = Date.now()) {

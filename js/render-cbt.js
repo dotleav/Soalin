@@ -224,6 +224,20 @@ function handleCbtAnswer(letter) {
   if (tentamenAnswers[currentIdx] === letter) return;
   tentamenAnswers[currentIdx] = letter;
   if (q && typeof clearOptEliminated === "function") clearOptEliminated(q.id);
+  const cardHost = document.getElementById("cbtCard");
+  if (cardHost) {
+    cardHost.querySelectorAll(".option[data-letter]").forEach((btn) => {
+      const sel = btn.dataset.letter === letter;
+      btn.classList.toggle("selected", sel);
+      if (sel) {
+        btn.classList.remove("eliminated");
+        const row = btn.closest(".optRow");
+        if (row) row.classList.remove("eliminated");
+      }
+    });
+    cbtRefreshLive();
+    return;
+  }
   render();
 }
 function handleCbtIsianInput(text) {
@@ -357,14 +371,27 @@ function resultStickerSrc(pct) {
   return DIFFICULTY_CONFIG[k].sticker;
 }
 
-// Judul paket: ukuran huruf dikecilkan sampai muat satu baris (11-20px), semua tema.
+// Judul paket: ukuran huruf dikecilkan sampai muat satu baris (11-20px) dengan binary search.
 function fitPkgTitle() {
   const h = document.querySelector("h1.pkgTitleActive");
-  if (!h) return;
-  h.style.fontSize = "";
-  let px = Math.min(parseFloat(getComputedStyle(h).fontSize), 20);
-  h.style.fontSize = px + "px";
-  while (h.scrollWidth > h.clientWidth && px - 0.5 >= 11) { px -= 0.5; h.style.fontSize = px + "px"; }
+  if (!h || !h.clientWidth) return;
+  h.style.fontSize = "20px";
+  if (h.scrollWidth <= h.clientWidth) return;
+  let lo = 11, hi = 20;
+  for (let i = 0; i < 6; i++) {
+    const mid = Math.round(((lo + hi) / 2) * 2) / 2;
+    h.style.fontSize = mid + "px";
+    if (h.scrollWidth <= h.clientWidth) lo = mid;
+    else hi = mid - 0.5;
+  }
+  h.style.fontSize = lo + "px";
 }
-window.addEventListener("resize", fitPkgTitle);
+let _fitTitleRaf = null;
+window.addEventListener("resize", () => {
+  if (_fitTitleRaf) return;
+  _fitTitleRaf = requestAnimationFrame(() => {
+    _fitTitleRaf = null;
+    fitPkgTitle();
+  });
+}, { passive: true });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPkgTitle);

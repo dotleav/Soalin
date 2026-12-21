@@ -81,7 +81,7 @@ function render() {
   // (daftar soal panjang, tiba-tiba serasa nge-jump tiap jawab).
   const prevScrollY = window.scrollY;
   app.innerHTML = html;
-  window.scrollTo(0, prevScrollY);
+  if (window.scrollY !== prevScrollY) window.scrollTo(0, prevScrollY);
   attachHandlers();
   if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
   if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
@@ -164,7 +164,63 @@ function attachHandlers() {
   const drawerOpenBtn = document.getElementById("drawerOpenBtn");
   if (drawerOpenBtn) drawerOpenBtn.addEventListener("click", () => { drawerOpen = true; render(); });
   const hideBtn = document.getElementById("hideHeaderBtn");
-  if (hideBtn) hideBtn.addEventListener("click", () => { headerHidden = !headerHidden; render(); });
+  if (hideBtn) hideBtn.addEventListener("click", () => { quizMoreOpen = false; headerHidden = !headerHidden; render(); });
+
+  const quizMoreBtn = document.getElementById("quizMoreBtn");
+  if (quizMoreBtn) quizMoreBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    quizMoreOpen = !quizMoreOpen;
+    render();
+  });
+  app.querySelectorAll("[data-more-proxy]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.dataset.moreProxy;
+      quizMoreOpen = false;
+      if (targetId === "shuffleBtn") {
+        if (quizMode === "biasa") handleBiasaShuffleToggle();
+        else { tentamenShuffleOn = !tentamenShuffleOn; render(); }
+      } else if (targetId === "optShuffleBtn" && typeof setOptShuffle === "function") {
+        setOptShuffle(!optShuffleOn);
+        render();
+      } else if (targetId === "pomoBtn" && typeof pomoToggle === "function") {
+        pomoToggle();
+        render();
+      } else if (targetId === "pomoResetBtn" && typeof pomoReset === "function") {
+        pomoReset();
+        render();
+      } else if (targetId === "hideHeaderBtn") {
+        headerHidden = !headerHidden;
+        render();
+      } else if (targetId === "kbdHelpBtn") {
+        render();
+        toggleKbdHelpModal();
+      } else {
+        render();
+      }
+    });
+  });
+  const quizMoreResetBtn = document.getElementById("quizMoreResetBtn");
+  if (quizMoreResetBtn) {
+    let moreResetArmTimer = null;
+    quizMoreResetBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!quizMoreResetBtn.classList.contains("armed")) {
+        quizMoreResetBtn.classList.add("armed");
+        const txt = quizMoreResetBtn.querySelector(".quizMoreItemText");
+        if (txt) txt.textContent = "Yakin reset progres?";
+        clearTimeout(moreResetArmTimer);
+        moreResetArmTimer = setTimeout(() => {
+          quizMoreResetBtn.classList.remove("armed");
+          if (txt) txt.textContent = "Reset progres";
+        }, 3000);
+        return;
+      }
+      clearTimeout(moreResetArmTimer);
+      quizMoreOpen = false;
+      if (quizMode === "biasa") handleResetBiasa();
+      else handleResetTentamen();
+    });
+  }
 
   const muteBtn = document.getElementById("muteBtn");
   if (muteBtn) muteBtn.addEventListener("click", toggleMute);
@@ -277,7 +333,62 @@ function attachHandlers() {
         if (curMore && nextMore) curMore.replaceWith(nextMore);
         else if (curMore) curMore.remove();
         else if (nextMore) curMain.appendChild(nextMore);
-        attachHandlers();
+        const newList = curMain.querySelector(".qList");
+        if (newList) {
+          newList.querySelectorAll(".brokenCard[data-broken-id]").forEach(card => {
+            const toggleBroken = () => {
+              const id = card.dataset.brokenId;
+              if (brokenRevealed.has(id)) brokenRevealed.delete(id);
+              else brokenRevealed.add(id);
+              render();
+            };
+            card.addEventListener("click", toggleBroken);
+            card.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleBroken(); }
+            });
+          });
+          newList.querySelectorAll("[data-broken-nav]").forEach(btn => {
+            btn.addEventListener("click", () => { brokenIdx += Number(btn.dataset.brokenNav); render(); });
+          });
+          newList.querySelectorAll(".option[data-letter]").forEach(btn => {
+            btn.addEventListener("click", () => onOptionClick(btn.dataset.qid, btn.dataset.letter, btn));
+          });
+          newList.querySelectorAll(".isianSubmitBtn[data-qid]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const wrap = btn.closest(".isianInputRow");
+              const ta = wrap ? wrap.querySelector("textarea.isianInput") : null;
+              onIsianSubmit(btn.dataset.qid, ta ? ta.value : "");
+            });
+          });
+          newList.querySelectorAll("textarea.isianInput[data-qid]").forEach(ta => {
+            ta.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                onIsianSubmit(ta.dataset.qid, ta.value);
+              }
+            });
+          });
+          newList.querySelectorAll(".qBookmarkBtn[data-bookmark-qid]").forEach(btn => {
+            btn.addEventListener("click", () => toggleBiasaBookmark(btn.dataset.bookmarkQid));
+          });
+          newList.querySelectorAll("[data-note-qid]").forEach(el => {
+            el.addEventListener("click", () => {
+              const qId = el.dataset.noteQid;
+              openNoteQid = (openNoteQid === qId) ? null : qId;
+              render();
+            });
+          });
+        }
+        const newLoadMore = curMain.querySelector("#loadMoreBtn");
+        if (newLoadMore) newLoadMore.addEventListener("click", handleBiasaLoadMore);
+        const newResetFilter = curMain.querySelector("#resetBiasaFilterBtn");
+        if (newResetFilter) newResetFilter.addEventListener("click", () => {
+          biasaTypeFilter = "all";
+          biasaStatusFilter = "all";
+          biasaSearchQuery = "";
+          biasaVisibleCount = LOAD_BATCH;
+          render();
+        });
       }, 120);
     });
   }
@@ -667,11 +778,12 @@ app.addEventListener("submit", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return; }
+    if (typeof quizMoreOpen !== "undefined" && quizMoreOpen) { quizMoreOpen = false; render(); return; }
     if (typeof adminGateOpen !== "undefined" && adminGateOpen) { adminGateOpen = false; render(); releaseModalFocus(); return; }
     if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) { mixedCbtOpen = false; render(); releaseModalFocus(); return; }
     if (typeof statsModalOpen !== "undefined" && statsModalOpen) { statsModalOpen = false; render(); releaseModalFocus(); return; }
     if (typeof tagModalId !== "undefined" && tagModalId) { tagModalId = null; render(); releaseModalFocus(); return; }
-    if (typeof drawerOpen !== "undefined" && drawerOpen) { drawerOpen = false; render(); return; }
+    if (typeof drawerOpen !== "undefined" && drawerOpen) { drawerOpen = false; render(); releaseModalFocus(); return; }
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || "";
@@ -731,7 +843,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// ── Boot ───────────────────────────────────────────────────────────────────
+// ── Boot (cache-first, render instan, refresh bank di background) ──────────
 async function boot() {
   try {
     await Promise.all([loadManifest(), loadCustom()]);
@@ -750,18 +862,36 @@ async function boot() {
   }
 
   render();
+
+  // Segarkan index bank soal di latar belakang tanpa menahan layar pertama.
+  if (typeof refreshBankIndexInBackground === "function" && typeof filterRemoteIndexPackages === "function") {
+    const sig = (list) => list.map((p) => `${p.id}:${p.count}:${p.tier || ""}`).join("|");
+    const beforeSig = sig(packageManifest);
+    refreshBankIndexInBackground((freshIdx) => {
+      const next = filterRemoteIndexPackages(freshIdx).map((p) => ({ ...p, remote: true }));
+      if (sig(next) !== beforeSig) {
+        packageManifest = next;
+        if (pickerOpen && !mpScreen && !studioOpen && !settingsOpen) render();
+      }
+    });
+  }
 }
 window.addEventListener("online", render);
 window.addEventListener("offline", render);
-window.addEventListener("beforeunload", (e) => {
-  if (typeof quizMode !== "undefined" && quizMode === "tentamen" && typeof tentamenState !== "undefined" && tentamenState === "running") {
-    e.preventDefault();
-    e.returnValue = "";
-  }
-});
+let _scrollRaf = null;
+let _scrollBtnShown = false;
 window.addEventListener("scroll", () => {
-  const btn = document.getElementById("scrollTopBtn");
-  if (btn) btn.classList.toggle("visible", window.scrollY > 420);
+  if (_scrollRaf) return;
+  _scrollRaf = requestAnimationFrame(() => {
+    _scrollRaf = null;
+    const btn = document.getElementById("scrollTopBtn");
+    if (!btn) { _scrollBtnShown = false; return; }
+    const show = window.scrollY > 420;
+    if (show !== _scrollBtnShown) {
+      _scrollBtnShown = show;
+      btn.classList.toggle("visible", show);
+    }
+  });
 }, { passive: true });
 
 // ── Back button / gestur Back (Android, Web, Windows) ──────────────────────
@@ -770,6 +900,7 @@ function isAtAppRoot() {
     && !(typeof studioOpen !== "undefined" && studioOpen)
     && !(typeof settingsOpen !== "undefined" && settingsOpen)
     && !(typeof drawerOpen !== "undefined" && drawerOpen)
+    && !(typeof quizMoreOpen !== "undefined" && quizMoreOpen)
     && !(typeof adminGateOpen !== "undefined" && adminGateOpen)
     && !(typeof mixedCbtOpen !== "undefined" && mixedCbtOpen)
     && !(typeof statsModalOpen !== "undefined" && statsModalOpen)
@@ -779,7 +910,8 @@ function isAtAppRoot() {
 }
 function handleAppBack() {
   if (document.getElementById("kbdHelpModal")) { toggleKbdHelpModal(true); return true; }
-  if (typeof drawerOpen !== "undefined" && drawerOpen) { drawerOpen = false; render(); return true; }
+  if (typeof quizMoreOpen !== "undefined" && quizMoreOpen) { quizMoreOpen = false; render(); return true; }
+  if (typeof drawerOpen !== "undefined" && drawerOpen) { drawerOpen = false; render(); releaseModalFocus(); return true; }
   if (typeof adminGateOpen !== "undefined" && adminGateOpen) { adminGateOpen = false; render(); releaseModalFocus(); return true; }
   if (typeof tagModalId !== "undefined" && tagModalId) { tagModalId = null; render(); releaseModalFocus(); return true; }
   if (typeof mixedCbtOpen !== "undefined" && mixedCbtOpen) { mixedCbtOpen = false; render(); releaseModalFocus(); return true; }
@@ -845,6 +977,18 @@ render = function () {
 boot();
 
 document.addEventListener("click", (e) => {
+  // Tutup popover opsi kuis saat klik di luar
+  if (typeof quizMoreOpen !== "undefined" && quizMoreOpen && !e.target.closest?.("#quizMoreMenu, #quizMoreBtn")) {
+    quizMoreOpen = false;
+    render();
+    return;
+  }
+  // Tutup drawer aksi custom quiz saat klik di luar baris terkait
+  if (typeof customMenuId !== "undefined" && customMenuId && !e.target.closest?.(".customItemWrap")) {
+    customMenuId = null;
+    render();
+    return;
+  }
   const copyBtn = e.target.closest?.("[data-mp-copy]");
   if (copyBtn) {
     const code = copyBtn.dataset.mpCopy || "";

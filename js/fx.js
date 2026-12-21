@@ -21,6 +21,10 @@ function playSwordStab(swordEl, initialBtn) {
     try { swordEl._swordAnim.cancel(); } catch (e) {}
     swordEl._swordAnim = null;
   }
+  if (swordEl._cleanup) {
+    swordEl._cleanup();
+    swordEl._cleanup = null;
+  }
   if (swordEl._trackRaf) {
     cancelAnimationFrame(swordEl._trackRaf);
     swordEl._trackRaf = null;
@@ -91,19 +95,31 @@ function playSwordStab(swordEl, initialBtn) {
         easing: "linear",
         fill: "forwards",
       });
-      const trackLoop = () => {
-        if (!swordEl._swordAnim) { swordEl._trackRaf = null; return; }
-        syncPosition();
-        swordEl._trackRaf = requestAnimationFrame(trackLoop);
+      // Re-sync hanya saat scroll/resize (bukan getBoundingClientRect tiap frame 60fps).
+      const onMove = () => {
+        if (!swordEl._swordAnim) return;
+        if (swordEl._trackRaf) return;
+        swordEl._trackRaf = requestAnimationFrame(() => {
+          swordEl._trackRaf = null;
+          if (swordEl._swordAnim) syncPosition();
+        });
       };
-      swordEl._trackRaf = requestAnimationFrame(trackLoop);
-      swordEl._swordAnim.onfinish = () => {
-        swordEl._swordAnim = null;
+      const cleanup = () => {
+        window.removeEventListener("scroll", onMove);
+        window.removeEventListener("resize", onMove);
         if (swordEl._trackRaf) {
           cancelAnimationFrame(swordEl._trackRaf);
           swordEl._trackRaf = null;
         }
       };
+      swordEl._cleanup = cleanup;
+      window.addEventListener("scroll", onMove, { passive: true });
+      window.addEventListener("resize", onMove, { passive: true });
+      swordEl._swordAnim.onfinish = () => {
+        swordEl._swordAnim = null;
+        cleanup();
+      };
+      swordEl._swordAnim.oncancel = cleanup;
     } catch (e) {}
 
     playSwordFlash(pt0.x, pt0.y, TOTAL_DURATION * 0.10);

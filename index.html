@@ -15,7 +15,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://soalin.whyutakethisusername.workers.dev" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Bebas+Neue&display=swap" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Bebas+Neue&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="./css/base.css">
 <link rel="stylesheet" href="./css/p5.css">
 <link rel="stylesheet" href="./css/components.css">
@@ -32,6 +34,14 @@
 <link rel="stylesheet" href="./css/studio.css">
 </head>
 <body>
+<script>
+try {
+  var _t = localStorage.getItem("soalin_theme");
+  if (_t && _t !== "dark") document.body.classList.add(_t);
+  var _ts = localStorage.getItem("soalin_text_size");
+  if (_ts) document.body.dataset.textSize = _ts;
+} catch (e) {}
+</script>
 <div id="app"></div>
 <!-- P5 Mode: sword flash overlay + notification bar (no character images) -->
 <img id="p5Sword" class="p5-sword-overlay" src="./images/theme/p5/sword.png" alt="" aria-hidden="true">
@@ -65,11 +75,7 @@
 <script src="./js/render-picker.js"></script>
 <script src="./js/docx-writer.js"></script>
 <script src="./js/ai-builder.js"></script>
-<!-- Firebase (compat) untuk Multiplayer. Config ada di js/firebase-config.js -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" integrity="sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9" crossorigin="anonymous"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js" integrity="sha384-E3vxFxXu8FhW5kvqdQJ5Yf8ugrV7iCJP8jgnItRH2Rk8Q08cJzJGTi/oMC3FEp3j" crossorigin="anonymous"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" integrity="sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" crossorigin="anonymous"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" integrity="sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" crossorigin="anonymous"></script>
+<!-- Firebase (compat) untuk Multiplayer di-load lazy saat user membuka Multiplayer (lihat js/multiplayer.js). -->
 <script src="./js/firebase-config.js"></script>
 <script src="./js/multiplayer.js"></script>
 <script src="./js/render-multiplayer.js"></script>
@@ -77,7 +83,7 @@
 <script src="./js/main.js"></script>
 <script src="./js/gamepad.js"></script>
 <script>
-if ("serviceWorker" in navigator) {
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
 </script>

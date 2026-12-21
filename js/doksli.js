@@ -58,6 +58,19 @@
       _idx = (_idx + 1) % _imgs.length;
       return _imgs[_idx];
     };
+    window._dkImgFor = function(seedStr) {
+      const s = String(seedStr || "");
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      h = Math.abs(h);
+      const t = window._dkThemeName();
+      if (t === "koceng") return "./images/theme/koceng/k" + String(1 + (h % 123)).padStart(3, "0") + ".webp";
+      if (t === "capy") return "./images/theme/capy/c" + String(1 + (h % 90)).padStart(3, "0") + ".webp";
+      return _imgs[h % _imgs.length];
+    };
     window._dkOn = function() { return Boolean(window._dkThemeName()); };
   })();
 
@@ -82,6 +95,8 @@
       if (existing) existing.remove();
       const sticker = document.createElement("img");
       sticker.className = "doksli-sticker";
+      sticker.loading = "lazy";
+      sticker.decoding = "async";
       sticker.src = opt.dataset.dkStickerSrc;
       sticker.setAttribute("aria-hidden", "true");
       sticker.dataset.corner = corner;
@@ -97,6 +112,8 @@
       if (resSticker) resSticker.remove();
       resSticker = document.createElement("img");
       resSticker.className = "dk-result-sticker";
+      resSticker.loading = "lazy";
+      resSticker.decoding = "async";
       resSticker.src = window._dkImg();
       resSticker.dataset.dkStickerTheme = activeTheme;
       resSticker.setAttribute("aria-hidden", "true");

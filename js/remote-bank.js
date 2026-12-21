@@ -5,6 +5,9 @@ const BANK_PROXY_BASE = "https://soalin.whyutakethisusername.workers.dev/bank/";
 const BANK_DIRECT_BASE = "https://raw.githubusercontent.com/dotleav/soalin-bank/main/";
 let activeBankBase = BANK_PROXY_BASE;
 const BANK_TIMEOUT_MS = 8000;
+const _bankMemPkgs = new Map();
+let _bankMemIndex = null;
+let _bankBgIndexPromise = null;
 
 // Tier yang boleh dimuat: reguler saja, atau reguler + premium saat Admin mode aktif.
 const BANK_TIERS_REGULER = ["reguler"];
@@ -71,11 +74,15 @@ function getAllowedBankTiers() {
 }
 async function enableAdminMode() {
   try { localStorage.setItem(ADMIN_MODE_KEY, "1"); } catch { /* noop */ }
+  _bankMemIndex = null;
+  _bankMemPkgs.clear();
   await loadManifest();
 }
 async function disableAdminMode() {
   setAdminToken("");
   try { localStorage.removeItem(ADMIN_MODE_KEY); } catch { /* noop */ }
+  _bankMemIndex = null;
+  _bankMemPkgs.clear();
   if (activePackage && activePackage.tier && activePackage.tier !== "reguler") {
     activePackage = null;
     allQuestions = [];
@@ -84,14 +91,18 @@ async function disableAdminMode() {
   await loadManifest();
 }
 
-async function bankFetchJson(url) {
+async function bankFetchJson(url, opts = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), BANK_TIMEOUT_MS);
   try {
-    const sep = url.includes("?") ? "&" : "?";
     const tok = getAdminToken();
     const headers = tok && url.startsWith(BANK_PROXY_BASE) ? { "X-Admin-Token": tok } : undefined;
-    const res = await fetch(url + sep + "_=" + Date.now(), { cache: "no-store", signal: ctrl.signal, ...(headers ? { headers } : {}) });
+    const reqUrl = opts.bust ? `${url}${url.includes("?") ? "&" : "?"}_=${Date.now()}` : url;
+    const res = await fetch(reqUrl, {
+      cache: opts.bust ? "no-store" : "default",
+      signal: ctrl.signal,
+      ...(headers ? { headers } : {}),
+    });
     if (!res.ok) throw new Error("HTTP " + res.status);
     return await res.json();
   } finally {
@@ -99,33 +110,72 @@ async function bankFetchJson(url) {
   }
 }
 
-// Ambil dari jaringan, simpan ke cache. Kalau gagal, pakai cache terakhir.
+function bankRevalidateInBackground(key, url) {
+  bankFetchJson(url).then((data) => {
+    if (!data) return;
+    if (key.startsWith("bank:pkg:")) _bankMemPkgs.set(key.slice(9), data);
+    idb("readwrite", (s) => s.put({ data, at: Date.now() }, key)).catch(() => {});
+  }).catch(() => {});
+}
+
+// Cache-first + stale-while-revalidate: instan dari RAM/IDB, segarkan di latar belakang.
 async function bankCached(key, url) {
+  if (key.startsWith("bank:pkg:")) {
+    const pkgId = key.slice(9);
+    if (_bankMemPkgs.has(pkgId)) {
+      bankRevalidateInBackground(key, url);
+      return _bankMemPkgs.get(pkgId);
+    }
+  }
+  try {
+    const hit = await idb("readonly", (s) => s.get(key));
+    if (hit && hit.data) {
+      if (key.startsWith("bank:pkg:")) _bankMemPkgs.set(key.slice(9), hit.data);
+      // Segarkan diam-diam kalau cache > 5 menit
+      if (!hit.at || Date.now() - hit.at > 5 * 60 * 1000) bankRevalidateInBackground(key, url);
+      return hit.data;
+    }
+  } catch { /* lanjut fetch jaringan */ }
   try {
     const data = await bankFetchJson(url);
+    if (data && key.startsWith("bank:pkg:")) _bankMemPkgs.set(key.slice(9), data);
     idb("readwrite", (s) => s.put({ data, at: Date.now() }, key)).catch(() => {});
     return data;
   } catch {
-    try {
-      const hit = await idb("readonly", (s) => s.get(key));
-      return hit ? hit.data : null;
-    } catch {
-      return null;
-    }
+    return null;
   }
 }
 
-async function fetchBankIndexData() {
+async function fetchBankIndexNetwork() {
   for (const base of [BANK_PROXY_BASE, BANK_DIRECT_BASE]) {
     try {
       const data = await bankFetchJson(base + "index.json");
       if (data && Array.isArray(data.packages)) {
         activeBankBase = base;
+        _bankMemIndex = data;
         idb("readwrite", (s) => s.put({ data, at: Date.now() }, "bank:index")).catch(() => {});
         return data;
       }
     } catch { /* coba sumber berikutnya */ }
   }
+  return null;
+}
+
+async function fetchBankIndexData(preferCache = true) {
+  if (preferCache) {
+    if (_bankMemIndex && Array.isArray(_bankMemIndex.packages)) {
+      return _bankMemIndex;
+    }
+    try {
+      const hit = await idb("readonly", (s) => s.get("bank:index"));
+      if (hit && hit.data && Array.isArray(hit.data.packages)) {
+        _bankMemIndex = hit.data;
+        return hit.data;
+      }
+    } catch { /* lanjut fetch jaringan */ }
+  }
+  const fresh = await fetchBankIndexNetwork();
+  if (fresh) return fresh;
   try {
     const hit = await idb("readonly", (s) => s.get("bank:index"));
     return hit ? hit.data : null;
@@ -134,13 +184,30 @@ async function fetchBankIndexData() {
   }
 }
 
-async function loadRemoteIndex() {
-  const idx = await fetchBankIndexData();
+function refreshBankIndexInBackground(onUpdate) {
+  if (_bankBgIndexPromise) return _bankBgIndexPromise;
+  _bankBgIndexPromise = fetchBankIndexNetwork().then((fresh) => {
+    _bankBgIndexPromise = null;
+    if (fresh && typeof onUpdate === "function") onUpdate(fresh);
+    return fresh;
+  }).catch(() => {
+    _bankBgIndexPromise = null;
+    return null;
+  });
+  return _bankBgIndexPromise;
+}
+
+function filterRemoteIndexPackages(idx) {
   if (!idx || !Array.isArray(idx.packages)) return [];
   const allowed = getAllowedBankTiers();
   return idx.packages
     .filter((p) => allowed.includes(p.tier || "reguler"))
     .map((p) => ({ ...p, isDevPkg: !!(p.tier && p.tier !== "reguler") }));
+}
+
+async function loadRemoteIndex(opts = {}) {
+  const idx = await fetchBankIndexData(opts.preferCache !== false);
+  return filterRemoteIndexPackages(idx);
 }
 
 // Gambar di JSON disimpan relatif ("images/packages/...") seperti di app lokal.

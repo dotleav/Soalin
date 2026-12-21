@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true            // localStorage & IndexedDB
+            cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             mediaPlaybackRequiresUserGesture = false  // suara benar/salah
             allowFileAccess = false
             allowContentAccess = false
@@ -90,27 +91,38 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Tombol Back: kembali ke halaman sebelumnya di WebView, kalau tidak ada keluar app.
+        // Tombol Back: beri kesempatan web app menutup modal/drawer/kembali ke daftar paket dulu.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (web.canGoBack()) {
-                    web.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                web.evaluateJavascript(
+                    "(function(){return typeof handleAppBack==='function'?handleAppBack():false;})()"
+                ) { result ->
+                    if (result == "true") return@evaluateJavascript
+                    if (web.canGoBack()) {
+                        web.goBack()
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
                 }
             }
         })
 
-        UpdateChecker.check(this) { askPermission.launch(it) }
-        UpdateChecker.schedulePeriodicCheck(this)
-        UpdateChecker.subscribeToUpdatesTopic(this)
-
+        // Muat WebView dulu agar tampilan pertama muncul secepat mungkin.
         if (savedInstanceState == null) {
             web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
         } else {
             web.restoreState(savedInstanceState)
         }
+
+        // Tunda cek update & langganan FCM sampai render awal selesai.
+        web.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                UpdateChecker.check(this) { askPermission.launch(it) }
+                UpdateChecker.schedulePeriodicCheck(this)
+                UpdateChecker.subscribeToUpdatesTopic(this)
+            }
+        }, 2500L)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

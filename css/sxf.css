@@ -42,7 +42,6 @@
       radial-gradient(640px 320px at 6% -4%, rgba(255, 198, 220, 0.35), transparent 58%),
       radial-gradient(560px 340px at 105% 12%, rgba(168, 232, 218, 0.28), transparent 55%),
       #fdf6f9;
-    background-attachment: fixed;
     font-family: "Plus Jakarta Sans", system-ui, sans-serif;
   }
 
@@ -145,9 +144,8 @@
 
   /* ── Mode Bar & Filter Bar ── */
   body.sxf .modeBar {
-    background: rgba(255, 255, 255, 0.90);
+    background: rgba(255, 255, 255, 0.96);
     border-bottom: 1.5px solid var(--border);
-    backdrop-filter: blur(8px);
   }
   body.sxf .filterBar {
     background: rgba(253, 246, 249, 0.94);

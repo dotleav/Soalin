@@ -29,6 +29,12 @@ function renderHeaderZone() {
   const showFilterBar = quizMode === "biasa" || (quizMode === "tentamen" && tentamenState === "setup");
   const activeShuffle = quizMode === "biasa" ? biasaShuffleOn : tentamenShuffleOn;
   const showReset = (quizMode === "biasa" && biasaLoaded) || (quizMode === "tentamen" && tentamenState !== "setup");
+  const optShufOn = typeof optShuffleOn !== "undefined" && optShuffleOn;
+  const pomoIsBreak = typeof pomoPhase !== "undefined" && pomoPhase === "break";
+  const pomoRunning = typeof pomoActive !== "undefined" && pomoActive;
+  const pomoStarted = typeof pomoActive !== "undefined" && (pomoRunning || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== (pomoIsBreak ? 300 : 1500)));
+  const pomoTimeStr = typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00";
+  const hasActiveMoreOpt = activeShuffle || optShufOn || pomoRunning;
 
   const collapsedPill = miniTracker;
   return `
@@ -43,7 +49,6 @@ function renderHeaderZone() {
                 <h1${activePackage ? ` class="pkgTitleActive"` : ""}>${activePackage ? escapeHtml(activePackage.title) : "Quiz App"}</h1>
                 <button class="pkgSwitchBtn iconBtn" id="pkgSwitchBtn" title="${activePackage ? "Ganti paket" : "Pilih paket soal"}" aria-label="${activePackage ? "Ganti paket" : "Pilih paket soal"}">${svgIcon("folder")} <span class="lbl">${activePackage ? "Ganti paket" : "Pilih paket soal"}</span></button>
                 ${activePackage ? `<div class="pkgSubtitle">${escapeHtml(activePackage.category)}</div>` : ""}
-                
               </div>
               ${trackerHtml}
             </div>
@@ -58,13 +63,56 @@ function renderHeaderZone() {
             <span class="arrow">${svgIcon("chevron-up")}</span>
           </button>
           <button type="button" class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" aria-pressed="${!isMuted}" aria-label="${isMuted ? "Nyalakan suara" : "Matikan suara"}" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>
-          <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Latihan</button>
-          <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
-          ${showFilterBar ? `<button class="shuffleBtn iconBtn${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button><button class="shuffleBtn iconBtn${typeof optShuffleOn !== "undefined" && optShuffleOn ? " active" : ""}" id="optShuffleBtn" aria-pressed="${typeof optShuffleOn !== "undefined" && optShuffleOn}" aria-label="Acak opsi" title="Acak urutan opsi A–E">${svgIcon("list")} <span class="lbl">Opsi ${typeof optShuffleOn !== "undefined" && optShuffleOn ? "Acak" : "Urut"}</span></button>` : ""}
-          ${showReset ? `<button class="resetBtn iconBtn" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
-          <button type="button" class="shuffleBtn iconBtn${typeof pomoActive !== "undefined" && pomoActive ? " active" : ""}${(typeof pomoActive !== "undefined" && (pomoActive || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== (pomoPhase === "break" ? 300 : 1500)))) ? " pomoStarted" : ""}" id="pomoBtn" data-phase="${typeof pomoPhase !== "undefined" && pomoPhase === "break" ? "break" : "focus"}" aria-label="Timer Pomodoro" title="Timer Pomodoro (klik mulai/jeda)">${svgIcon("timer")} <span class="lbl mono" id="pomoLabel"><span class="pomoPhase">${typeof pomoPhase !== "undefined" && pomoPhase === "break" ? "Istirahat" : "Fokus"}</span> <span class="pomoTime">${typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00"}</span></span></button>${(typeof pomoActive !== "undefined" && (pomoActive || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== (pomoPhase === "break" ? 300 : 1500)))) ? `<button type="button" class="pomoResetBtn" id="pomoResetBtn" aria-label="Reset timer Pomodoro" title="Reset Pomodoro">${svgIcon("reset")}</button>` : ""}
-          <button type="button" class="kbdHelpBtn" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
+          <div class="modeSegGroup" role="group" aria-label="Mode belajar">
+            <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Latihan</button>
+            <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
+          </div>
+          ${showFilterBar ? `<button class="shuffleBtn iconBtn modeBarDesktopTool${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button><button class="shuffleBtn iconBtn modeBarDesktopTool${optShufOn ? " active" : ""}" id="optShuffleBtn" aria-pressed="${optShufOn}" aria-label="Acak opsi" title="Acak urutan opsi A–E">${svgIcon("list")} <span class="lbl">Opsi ${optShufOn ? "Acak" : "Urut"}</span></button>` : ""}
+          ${showReset ? `<button class="resetBtn iconBtn modeBarDesktopTool" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
+          <button type="button" class="shuffleBtn iconBtn modeBarDesktopTool${pomoRunning ? " active" : ""}${pomoStarted ? " pomoStarted" : ""}" id="pomoBtn" data-phase="${pomoIsBreak ? "break" : "focus"}" aria-label="Timer Pomodoro" title="Timer Pomodoro (klik mulai/jeda)">${svgIcon("timer")} <span class="lbl mono" id="pomoLabel"><span class="pomoPhase">${pomoIsBreak ? "Istirahat" : "Fokus"}</span> <span class="pomoTime">${pomoTimeStr}</span></span></button>${pomoStarted ? `<button type="button" class="pomoResetBtn modeBarDesktopTool" id="pomoResetBtn" aria-label="Reset timer Pomodoro" title="Reset Pomodoro">${svgIcon("reset")}</button>` : ""}
+          <button type="button" class="kbdHelpBtn modeBarDesktopTool" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
+          <button type="button" class="quizMoreBtn${hasActiveMoreOpt ? " hasActive" : ""}${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? " open" : ""}" id="quizMoreBtn" aria-expanded="${typeof quizMoreOpen !== "undefined" && quizMoreOpen}" aria-controls="quizMoreMenu" aria-label="Opsi kuis" title="Opsi kuis">${svgIcon("settings")}<span class="quizMoreLbl">Opsi</span>${hasActiveMoreOpt ? `<span class="quizMoreDot" aria-hidden="true"></span>` : ""}</button>
         </div>
+        ${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? `
+        <div class="quizMorePopover" id="quizMoreMenu" role="menu" aria-label="Opsi kuis">
+          ${showFilterBar ? `
+          <button type="button" class="quizMoreItem${activeShuffle ? " active" : ""}" role="menuitemcheckbox" aria-checked="${activeShuffle}" data-more-proxy="shuffleBtn">
+            <span class="quizMoreItemIcon">${svgIcon("shuffle")}</span>
+            <span class="quizMoreItemText">Acak urutan soal</span>
+            <span class="quizMoreState">${activeShuffle ? "ON" : "OFF"}</span>
+          </button>
+          <button type="button" class="quizMoreItem${optShufOn ? " active" : ""}" role="menuitemcheckbox" aria-checked="${optShufOn}" data-more-proxy="optShuffleBtn">
+            <span class="quizMoreItemIcon">${svgIcon("list")}</span>
+            <span class="quizMoreItemText">Acak urutan opsi (A–E)</span>
+            <span class="quizMoreState">${optShufOn ? "ON" : "OFF"}</span>
+          </button>` : ""}
+          <button type="button" class="quizMoreItem${pomoRunning ? " active" : ""}" role="menuitem" data-more-proxy="pomoBtn">
+            <span class="quizMoreItemIcon">${svgIcon("timer")}</span>
+            <span class="quizMoreItemText">Pomodoro (${pomoIsBreak ? "Istirahat" : "Fokus"})</span>
+            <span class="quizMoreState mono">${pomoTimeStr}</span>
+          </button>
+          ${pomoStarted ? `
+          <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="pomoResetBtn">
+            <span class="quizMoreItemIcon">${svgIcon("reset")}</span>
+            <span class="quizMoreItemText">Reset Pomodoro</span>
+            <span class="quizMoreState">25:00</span>
+          </button>` : ""}
+          <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="hideHeaderBtn">
+            <span class="quizMoreItemIcon">${svgIcon("chevron-up")}</span>
+            <span class="quizMoreItemText">Sembunyikan header</span>
+          </button>
+          <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="kbdHelpBtn">
+            <span class="quizMoreItemIcon">${svgIcon("bulb")}</span>
+            <span class="quizMoreItemText">Pintasan keyboard</span>
+            <span class="quizMoreState">?</span>
+          </button>
+          ${showReset ? `
+          <div class="quizMoreSep"></div>
+          <button type="button" class="quizMoreItem danger" role="menuitem" id="quizMoreResetBtn">
+            <span class="quizMoreItemIcon">${svgIcon("trash")}</span>
+            <span class="quizMoreItemText">Reset progres</span>
+          </button>` : ""}
+        </div>` : ""}
       </div>`}
 
       ${headerHidden ? `
@@ -79,16 +127,40 @@ function renderHeaderZone() {
 }
 
 function getBiasaFilterCounts(allQ) {
-  const mcqCount = allQ.filter(q => !q.isBroken && !q.isIsian).length;
-  const isianCount = allQ.filter(q => q.isIsian).length;
-  const brokenCount = allQ.filter(q => q.isBroken).length;
-  const typeCount = (mcqCount > 0 ? 1 : 0) + (isianCount > 0 ? 1 : 0) + (brokenCount > 0 ? 1 : 0);
-  const unansweredCount = allQ.filter(q => !q.isBroken && (biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null)).length;
-  const wrongCount = allQ.filter(q => !q.isBroken && !q.isIsian && biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null && biasaAnswersMap[q.id] !== q.answer).length;
+  let mcqCount = 0, isianCount = 0, brokenCount = 0;
+  let unansweredCount = 0, wrongCount = 0, bookmarkCount = 0, dueCount = 0;
+  let answeredMcq = 0, correctMcq = 0;
   const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
-  const bookmarkCount = allQ.filter(q => !q.isBroken && bmSet.has(q.id)).length;
-  const dueCount = typeof srsDueCount === "function" ? srsDueCount(allQ) : 0;
-  return { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount, dueCount, bmSet };
+  const srsMap = typeof srsLoad === "function" ? srsLoad() : null;
+  const srsPid = (typeof activePackage !== "undefined" && activePackage && activePackage.id) || "global";
+  const now = Date.now();
+  for (let i = 0; i < allQ.length; i++) {
+    const q = allQ[i];
+    if (q.isBroken) {
+      brokenCount++;
+      continue;
+    }
+    const ans = biasaAnswersMap[q.id];
+    const hasAns = ans !== undefined && ans !== null;
+    if (!hasAns) unansweredCount++;
+    if (bmSet.has(q.id)) bookmarkCount++;
+    if (srsMap) {
+      const rec = srsMap[`${srsPid}::${q.id}`];
+      if (rec && rec.due <= now) dueCount++;
+    }
+    if (q.isIsian) {
+      isianCount++;
+    } else {
+      mcqCount++;
+      if (hasAns) {
+        answeredMcq++;
+        if (ans === q.answer) correctMcq++;
+        else wrongCount++;
+      }
+    }
+  }
+  const typeCount = (mcqCount > 0 ? 1 : 0) + (isianCount > 0 ? 1 : 0) + (brokenCount > 0 ? 1 : 0);
+  return { mcqCount, isianCount, brokenCount, typeCount, unansweredCount, wrongCount, bookmarkCount, dueCount, bmSet, answeredMcq, correctMcq, srsMap };
 }
 
 function renderBiasaFilterBarHtml(allQ) {
@@ -120,7 +192,8 @@ function renderBiasaFilterBarHtml(allQ) {
 // ── Render: Mode Latihan ──────────────────────────────────────────────────
 function renderBiasaMode() {
   const allQ = computeBiasaAll();
-  const { mcqCount, isianCount, brokenCount, unansweredCount, wrongCount, bookmarkCount, dueCount, bmSet } = getBiasaFilterCounts(allQ);
+  const counts = getBiasaFilterCounts(allQ);
+  const { mcqCount, isianCount, brokenCount, unansweredCount, wrongCount, bookmarkCount, dueCount, bmSet, answeredMcq, correctMcq, srsMap } = counts;
   if (biasaTypeFilter === "mcq" && mcqCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "isian" && isianCount === 0) biasaTypeFilter = "all";
   if (biasaTypeFilter === "broken" && brokenCount === 0) biasaTypeFilter = "all";
@@ -129,32 +202,34 @@ function renderBiasaMode() {
   if (biasaStatusFilter === "bookmarked" && bookmarkCount === 0) biasaStatusFilter = "all";
   if (biasaStatusFilter === "due" && dueCount === 0) biasaStatusFilter = "all";
   const qQuery = (biasaSearchQuery || "").trim().toLowerCase();
-  const filteredQ = allQ.filter((q, idx) => {
-    if (biasaTypeFilter === "mcq" && (q.isBroken || q.isIsian)) return false;
-    if (biasaTypeFilter === "isian" && !q.isIsian) return false;
-    if (biasaTypeFilter === "broken" && !q.isBroken) return false;
+  const now = Date.now();
+  const qIndexMap = new Map();
+  const filteredQ = [];
+  for (let idx = 0; idx < allQ.length; idx++) {
+    const q = allQ[idx];
+    qIndexMap.set(q, idx + 1);
+    if (biasaTypeFilter === "mcq" && (q.isBroken || q.isIsian)) continue;
+    if (biasaTypeFilter === "isian" && !q.isIsian) continue;
+    if (biasaTypeFilter === "broken" && !q.isBroken) continue;
     if (biasaStatusFilter === "unanswered") {
-      if (q.isBroken || (biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null)) return false;
+      if (q.isBroken || (biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null)) continue;
     } else if (biasaStatusFilter === "wrong") {
-      if (q.isBroken || q.isIsian || biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null || biasaAnswersMap[q.id] === q.answer) return false;
+      if (q.isBroken || q.isIsian || biasaAnswersMap[q.id] === undefined || biasaAnswersMap[q.id] === null || biasaAnswersMap[q.id] === q.answer) continue;
     } else if (biasaStatusFilter === "bookmarked") {
-      if (q.isBroken || !bmSet.has(q.id)) return false;
+      if (q.isBroken || !bmSet.has(q.id)) continue;
     } else if (biasaStatusFilter === "due") {
-      if (q.isBroken || (typeof srsIsDue === "function" && !srsIsDue(q.id))) return false;
+      if (q.isBroken || (typeof srsIsDue === "function" && !srsIsDue(q.id, now, undefined, srsMap))) continue;
     }
     if (qQuery) {
-      const numStr = String(idx + 1);
-      const hay = `${numStr} ${q.question || ""} ${Object.values(q.options || {}).join(" ")} ${q.explanation || ""}`.toLowerCase();
-      if (!hay.includes(qQuery)) return false;
+      const hay = `${idx + 1} ${q.question || ""} ${Object.values(q.options || {}).join(" ")} ${q.explanation || ""}`.toLowerCase();
+      if (!hay.includes(qQuery)) continue;
     }
-    return true;
-  });
+    filteredQ.push(q);
+  }
   const visible = filteredQ.slice(0, biasaVisibleCount);
-  // Soal rusak & soal isian tidak dihitung di progress tracker (bukan pilihan ganda)
-  const quizzableQ = allQ.filter(q => !q.isBroken && !q.isIsian);
-  const answeredCount = quizzableQ.filter(q => biasaAnswersMap[q.id] !== undefined && biasaAnswersMap[q.id] !== null).length;
-  const correctCount = quizzableQ.filter(q => biasaAnswersMap[q.id] === q.answer).length;
-  const totalCount = quizzableQ.length; // hanya soal yang bisa dijawab
+  const answeredCount = answeredMcq;
+  const correctCount = correctMcq;
+  const totalCount = mcqCount;
   const pct = totalCount > 0 ? Math.round((answeredCount / totalCount) * 100) : 0;
   const allDone = answeredCount === totalCount && totalCount > 0;
   const hasMore = biasaVisibleCount < filteredQ.length;
@@ -207,11 +282,11 @@ function renderBiasaMode() {
 
   html += `<div class="qList">`;
   let deckShown = false;
-  visible.forEach((q, idx) => {
+  visible.forEach((q) => {
     if (q.isBroken) {
       if (!deckShown) { html += renderBrokenDeck(allQ.filter(x => x.isBroken)); deckShown = true; }
     } else {
-      const qNum = allQ.indexOf(q) + 1;
+      const qNum = qIndexMap.get(q) || 1;
       if (q.isIsian) {
         html += renderIsianCard(q, qNum, biasaAnswersMap[q.id]);
       } else {

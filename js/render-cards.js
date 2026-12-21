@@ -134,10 +134,10 @@ function zoomIconSvg() {
   return `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.6 15.6 20.5 20.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`;
 }
 function optionImageHtml(src) {
-  return `<span class="optImgWrap"><img class="optImg" src="${escapeAttr(src)}" alt="gambar opsi" loading="lazy"><span class="optZoom" role="button" tabindex="0" data-zoom-src="${escapeAttr(src)}" title="Perbesar" aria-label="Perbesar gambar">${zoomIconSvg()}</span></span>`;
+  return `<span class="optImgWrap"><img class="optImg" src="${escapeAttr(src)}" alt="gambar opsi" loading="lazy" decoding="async"><span class="optZoom" role="button" tabindex="0" data-zoom-src="${escapeAttr(src)}" title="Perbesar" aria-label="Perbesar gambar">${zoomIconSvg()}</span></span>`;
 }
 function cardImageHtml(src, cls, alt) {
-  return `<span class="cardImgWrap"><img class="${cls}" src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy"><button type="button" class="optZoom cardImgZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar gambar" aria-label="Perbesar gambar">${zoomIconSvg()}</button></span>`;
+  return `<span class="cardImgWrap"><img class="${cls}" src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy" decoding="async"><button type="button" class="optZoom cardImgZoom" data-zoom-src="${escapeAttr(src)}" title="Perbesar gambar" aria-label="Perbesar gambar">${zoomIconSvg()}</button></span>`;
 }
 
 // ── Render: kartu soal (dipakai di semua mode) ────────────────────────────
@@ -297,7 +297,7 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
       <div class="optRow${struck ? " eliminated" : ""}">
         <div class="optSwipeBg" aria-hidden="true">${svgIcon("close")}</div>
         <button type="button" class="${cls}${locked}" data-qid="${escapeAttr(cardId)}" data-letter="${escapeAttr(letter)}" ${opts.optAttrs || ""}>
-          <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && window._dkImg) ? `<img class="doksli-letter-img" src="${window._dkImg()}" aria-hidden="true">` : displayLetter}</span>
+          <span class="${letterCls}" data-letter="${displayLetter}">${(window._dkOn() && (window._dkImgFor || window._dkImg)) ? `<img class="doksli-letter-img" src="${window._dkImgFor ? window._dkImgFor(cardId + ':' + letter) : window._dkImg()}" loading="lazy" decoding="async" aria-hidden="true">` : displayLetter}</span>
           <span class="optBody">
             ${imgSrc ? optionImageHtml(imgSrc) : ""}
             ${text ? `<span class="optText">${escapeHtml(text)}</span>` : ""}

@@ -709,6 +709,14 @@ function attachSettingsScreenHandlers() {
 // ── Slide-out Drawer Menu (Hamburger) ──────────────────────────────────────
 function renderDrawerHtml() {
   if (!drawerOpen) return "";
+  const hasActiveQuiz = !!(activePackage && allQuestions && allQuestions.length);
+  const inQuiz = hasActiveQuiz && !pickerOpen && !studioOpen && !settingsOpen && !mpScreen;
+  const quickThemes = [
+    { value: "lightv2", label: "Terang v2" },
+    { value: "darkv2", label: "Gelap v2" },
+    { value: "p5", label: "P5" },
+    { value: "sxf", label: "SxF" },
+  ];
   return `
     <div class="soalinDrawerBackdrop" id="drawerBackdrop" role="dialog" aria-modal="true" aria-label="Menu Soalin">
       <nav class="soalinDrawer">
@@ -717,22 +725,16 @@ function renderDrawerHtml() {
           <button type="button" class="studioIconBtn" id="drawerCloseBtn" aria-label="Tutup menu">${svgIcon("close")}</button>
         </div>
 
-        <div class="drawerSectionLabel">Halaman</div>
+        <div class="drawerSectionLabel">Belajar</div>
+        ${hasActiveQuiz && !inQuiz ? `
+        <button type="button" class="drawerItem drawerResumeItem" id="drawerResumeBtn">
+          <span class="drawerItemIcon">${svgIcon("play")}</span>
+          <span class="drawerItemText">Lanjut Kuis Aktif <span class="drawerItemSub">${escapeHtml(activePackage.title)}</span></span>
+        </button>` : ""}
         <button type="button" class="drawerItem${pickerOpen && !studioOpen && !settingsOpen ? " active" : ""}" id="drawerPackagesBtn">
           <span class="drawerItemIcon">${svgIcon("folder")}</span>
           <span class="drawerItemText">Paket Soal <span class="drawerItemSub">${packageManifest.length + customQuizzes.length} tersedia</span></span>
         </button>
-        <button type="button" class="drawerItem${studioOpen ? " active" : ""}" id="drawerStudioBtn">
-          <span class="drawerItemIcon">${svgIcon("studio")}</span>
-          <span class="drawerItemText">S.Studio <span class="drawerItemSub">Edit soal .docx manual</span></span>
-          <span class="soalinBadge">${customQuizzes.length}</span>
-        </button>
-        <button type="button" class="drawerItem${settingsOpen ? " active" : ""}" id="drawerSettingsBtn">
-          <span class="drawerItemIcon">${svgIcon("settings")}</span>
-          <span class="drawerItemText">Pengaturan <span class="drawerItemSub">Tema, audio, admin</span></span>
-        </button>
-
-        <div class="drawerSectionLabel">Mode</div>
         <button type="button" class="drawerItem${mpScreen ? " active" : ""}" id="drawerMpBtn">
           <span class="drawerItemIcon">${svgIcon("gamepad")}</span>
           <span class="drawerItemText">Multiplayer <span class="drawerItemSub">Mabar lewat kode room</span></span>
@@ -745,14 +747,30 @@ function renderDrawerHtml() {
           <span class="drawerItemIcon">${svgIcon("shuffle")}</span>
           <span class="drawerItemText">CBT Gabungan <span class="drawerItemSub">Campur beberapa paket</span></span>
         </button>
+
+        <div class="drawerSectionLabel">Alat</div>
+        <button type="button" class="drawerItem${studioOpen ? " active" : ""}" id="drawerStudioBtn">
+          <span class="drawerItemIcon">${svgIcon("studio")}</span>
+          <span class="drawerItemText">S.Studio <span class="drawerItemSub">Edit soal .docx manual</span></span>
+          <span class="soalinBadge">${customQuizzes.length}</span>
+        </button>
         <button type="button" class="drawerItem" id="drawerStatsBtn">
           <span class="drawerItemIcon">${svgIcon("award")}</span>
           <span class="drawerItemText">Statistik <span class="drawerItemSub">Akurasi &amp; riwayat skor</span></span>
         </button>
+        <button type="button" class="drawerItem${settingsOpen ? " active" : ""}" id="drawerSettingsBtn">
+          <span class="drawerItemIcon">${svgIcon("settings")}</span>
+          <span class="drawerItemText">Pengaturan <span class="drawerItemSub">Tema, audio, backup</span></span>
+        </button>
+
+        <div class="drawerSectionLabel">Tema Cepat</div>
+        <div class="drawerQuickThemes" role="group" aria-label="Ganti tema cepat">
+          ${quickThemes.map((t) => `<button type="button" class="drawerThemeChip${theme === t.value ? " active" : ""}" data-drawer-theme="${t.value}" aria-pressed="${theme === t.value}">${t.label}</button>`).join("")}
+        </div>
 
         <div class="drawerFoot">
           <span>${openTabs.length} tab aktif</span>
-          <span>Soalin</span>
+          <button type="button" class="drawerMoreThemeLink" id="drawerAllThemesBtn">Semua tema…</button>
         </div>
       </nav>
     </div>
@@ -761,15 +779,28 @@ function renderDrawerHtml() {
 
 function attachDrawerHandlers() {
   const backdrop = document.getElementById("drawerBackdrop");
-  const close = () => { drawerOpen = false; render(); };
-  if (backdrop) backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+  const close = () => {
+    drawerOpen = false;
+    render();
+    if (typeof releaseModalFocus === "function") releaseModalFocus();
+  };
+  if (backdrop) {
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+    const nav = backdrop.querySelector(".soalinDrawer");
+    if (nav && typeof trapModalFocus === "function") trapModalFocus(nav, document.getElementById("drawerCloseBtn"));
+  }
   const closeBtn = document.getElementById("drawerCloseBtn");
   if (closeBtn) closeBtn.addEventListener("click", close);
 
   const go = (id, fn) => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener("click", () => { drawerOpen = false; fn(); });
+    if (el) el.addEventListener("click", () => {
+      drawerOpen = false;
+      if (typeof releaseModalFocus === "function") releaseModalFocus();
+      fn();
+    });
   };
+  go("drawerResumeBtn", () => { settingsOpen = false; studioOpen = false; mpScreen = null; pickerOpen = false; render(); });
   go("drawerPackagesBtn", () => { settingsOpen = false; studioOpen = false; pickerOpen = true; render(); });
   go("drawerStudioBtn", () => { settingsOpen = false; openStudioHome(); });
   go("drawerMpBtn", () => { settingsOpen = false; studioOpen = false; mpScreen = "join"; mpError = ""; render(); });
@@ -777,6 +808,15 @@ function attachDrawerHandlers() {
   go("drawerMixedCbtBtn", () => { settingsOpen = false; studioOpen = false; pickerOpen = true; mixedCbtOpen = true; render(); });
   go("drawerStatsBtn", () => { settingsOpen = false; studioOpen = false; pickerOpen = true; statsModalOpen = true; render(); });
   go("drawerSettingsBtn", () => { studioOpen = false; pickerOpen = false; settingsOpen = true; render(); });
+  go("drawerAllThemesBtn", () => { studioOpen = false; pickerOpen = false; themeMenuOpen = true; settingsOpen = true; render(); });
+  if (backdrop) {
+    backdrop.querySelectorAll("[data-drawer-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setTheme(btn.dataset.drawerTheme);
+        render();
+      });
+    });
+  }
 }
 
 function renderBusyToast() {

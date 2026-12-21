@@ -9,9 +9,54 @@ fs.mkdirSync(dist, { recursive: true });
 
 let html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
+// Safe zero-dependency CSS minifier (keeps strings & calc() spaces intact)
+function minifyCss(css) {
+  let out = "";
+  let i = 0;
+  let quote = "";
+  while (i < css.length) {
+    const ch = css[i];
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < css.length) { out += css[++i]; }
+      else if (ch === quote) quote = "";
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      i = end === -1 ? css.length : end + 2;
+      continue;
+    }
+    if (ch === "\n" || ch === "\r" || ch === "\t" || ch === " ") {
+      let j = i + 1;
+      while (j < css.length && /\s/.test(css[j])) j++;
+      const prev = out[out.length - 1] || "";
+      const next = css[j] || "";
+      const dropAfter = "{};,";
+      const dropBefore = "{};,";
+      if (prev && next && !dropAfter.includes(prev) && !dropBefore.includes(next)) {
+        out += " ";
+      }
+      i = j;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out.replace(/;\}/g, "}").trim();
+}
+
 // Bundle local CSS in exact cascade order
 const cssMatches = [...html.matchAll(/<link\s+rel="stylesheet"\s+href="\.\/(css\/[^"]+)">\s*/g)];
-const cssBundle = cssMatches.map((m) => `/* ${m[1]} */\n` + fs.readFileSync(path.join(root, m[1]), "utf8")).join("\n");
+const rawCss = cssMatches.map((m) => fs.readFileSync(path.join(root, m[1]), "utf8")).join("\n");
+const cssBundle = minifyCss(rawCss);
 fs.writeFileSync(path.join(dist, "bundle.css"), cssBundle);
 cssMatches.forEach((m, i) => {
   html = html.replace(m[0], i === 0 ? '<link rel="stylesheet" href="./bundle.css">\n' : "");

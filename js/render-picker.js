@@ -7,57 +7,62 @@ function formatDateShort(iso) {
 
 // ── Render: kartu Pengaturan (tema + volume) — tampil di bawah daftar kategori ──
 const THEME_OPTIONS = [
-  { value: "light", icon: svgIcon("sun"), label: "Terang" },
-  { value: "dark", icon: svgIcon("moon"), label: "Gelap" },
-  { value: "darkv2", icon: svgIcon("bulb"), label: "Gelap v2" },
-  { value: "lightv2", icon: svgIcon("star"), label: "Terang v2" },
-  { value: "p5", icon: '<img src="./favicon.ico" style="width:16px;height:16px;vertical-align:middle;image-rendering:pixelated;">', label: "Persona 5" },
-  { value: "doksli", icon: '<img src="./images/theme/doksli/01.jpg" style="width:18px;height:18px;vertical-align:middle;border-radius:4px;object-fit:cover;">', label: "Dokumen Asli (Doksli)" },
-  { value: "koceng", icon: '<img src="./images/theme/koceng/k001.webp" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;object-fit:cover;">', label: "Koceng" },
-  { value: "capy", icon: '<img src="./images/theme/capy/c001.webp" style="width:18px;height:18px;vertical-align:middle;border-radius:5px;object-fit:cover;">', label: "Capy Masbro" },
-  { value: "sxf", icon: '<img src="./images/theme/sxf/notif-anya.png" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;">', label: "Spy x Family" },
+  { value: "lightv2", group: "focus", desc: "Minim distraksi", icon: svgIcon("star"), label: "Terang v2" },
+  { value: "darkv2", group: "focus", desc: "Minim distraksi", icon: svgIcon("bulb"), label: "Gelap v2" },
+  { value: "light", group: "focus", desc: "Standar terang", icon: svgIcon("sun"), label: "Terang" },
+  { value: "dark", group: "focus", desc: "Standar gelap", icon: svgIcon("moon"), label: "Gelap" },
+  { value: "p5", group: "character", desc: "Asimetris & catchy", icon: '<img src="./favicon.ico" alt="" style="width:16px;height:16px;vertical-align:middle;image-rendering:pixelated;">', label: "Persona 5" },
+  { value: "sxf", group: "character", desc: "Imut & hangat", icon: '<img src="./images/theme/sxf/notif-anya.png" alt="" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;">', label: "Spy x Family" },
+  { value: "doksli", group: "sticker", desc: "Random meme", icon: '<img src="./images/theme/doksli/01.jpg" alt="" loading="lazy" style="width:18px;height:18px;vertical-align:middle;border-radius:4px;object-fit:cover;">', label: "Doksli" },
+  { value: "koceng", group: "sticker", desc: "Random kucing", icon: '<img src="./images/theme/koceng/k001.webp" alt="" loading="lazy" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;object-fit:cover;">', label: "Koceng" },
+  { value: "capy", group: "sticker", desc: "Random capybara", icon: '<img src="./images/theme/capy/c001.webp" alt="" loading="lazy" style="width:18px;height:18px;vertical-align:middle;border-radius:5px;object-fit:cover;">', label: "Capy Masbro" },
 ];
+function renderSettingsThemeGroup(title, groupKey) {
+  const opts = THEME_OPTIONS.filter((o) => o.group === groupKey);
+  return `
+    <div class="themeGroupLabel">${title}</div>
+    <div class="themeModeOptionsGrid">
+      ${opts.map((o) => `
+        <button type="button" class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}" aria-pressed="${o.value === theme}">
+          <span class="themeModeOptionIcon">${o.icon}</span>
+          <span class="themeModeOptionMeta">
+            <span class="themeModeOptionName">${o.label}</span>
+            <span class="themeModeOptionDesc">${o.desc}</span>
+          </span>
+        </button>
+      `).join("")}
+    </div>`;
+}
 function renderSettingsCard() {
   const volPct = Math.round(volume * 100);
-  const current = THEME_OPTIONS.find((o) => o.value === theme) || THEME_OPTIONS[1];
+  const current = THEME_OPTIONS.find((o) => o.value === theme) || THEME_OPTIONS[3];
   const adminOn = typeof isAdminMode === "function" && isAdminMode();
   const optShuf = typeof optShuffleOn !== "undefined" && optShuffleOn;
   const dailyTgt = typeof getStudyStreak === "function" ? getStudyStreak().target : 20;
+  const appVer = (() => {
+    try { return (window.SoalinNative && typeof window.SoalinNative.versionName === "function") ? window.SoalinNative.versionName() : "1.5.0"; }
+    catch { return "1.5.0"; }
+  })();
   return `
     <div class="settingsCard" id="settingsCard">
       <div class="sectionLabel">${svgIcon("settings")} Pengaturan</div>
 
       <div class="settingsGroupLabel">Tampilan</div>
       <div class="settingsGroup">
-        <div class="settingsRow">
-          <div class="settingsRowText">
+        <button type="button" class="settingsRow settingsRowBtn" id="themeModeToggleBtn" aria-expanded="${themeMenuOpen}" aria-label="Pilih mode UI">
+          <span class="settingsRowText">
             <span class="settingsRowTitle themeModeTitle">${current.icon} Mode UI</span>
-            <span class="settingsRowDesc">${escapeHtml(current.label)}</span>
-          </div>
-          <button class="themeModeToggle" id="themeModeToggleBtn" aria-expanded="${themeMenuOpen}" aria-label="Pilih mode UI">
+            <span class="settingsRowDesc">${escapeHtml(current.label)} · ${escapeHtml(current.desc)}</span>
+          </span>
+          <span class="themeModeToggle" aria-hidden="true">
             <span class="themeModeChevron${themeMenuOpen ? " open" : ""}">${svgIcon("chevron-down")}</span>
-          </button>
-        </div>
+          </span>
+        </button>
         ${themeMenuOpen ? `
         <div class="themeModeOptions">
-          <div class="themeGroupLabel">Standar</div>
-          <div class="themeModeOptionsGrid">
-            ${THEME_OPTIONS.filter((o) => ["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
-              <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
-                <span class="themeModeOptionIcon">${o.icon}</span>
-                <span>${o.label}</span>
-              </button>
-            `).join("")}
-          </div>
-          <div class="themeGroupLabel">Tema Karakter &amp; Meme</div>
-          <div class="themeModeOptionsGrid">
-            ${THEME_OPTIONS.filter((o) => !["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
-              <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
-                <span class="themeModeOptionIcon">${o.icon}</span>
-                <span>${o.label}</span>
-              </button>
-            `).join("")}
-          </div>
+          ${renderSettingsThemeGroup("Fokus & Tanpa Distraksi", "focus")}
+          ${renderSettingsThemeGroup("Karakter", "character")}
+          ${renderSettingsThemeGroup("Random Stiker", "sticker")}
         </div>` : ""}
         <div class="settingsRow">
           <div class="settingsRowText">
@@ -123,6 +128,13 @@ function renderSettingsCard() {
             <label class="backupBtn" for="importBackupInput">Import Backup</label>
             <input type="file" id="importBackupInput" accept=".json,application/json" hidden>
           </div>
+        </div>
+        <div class="settingsRow">
+          <div class="settingsRowText">
+            <span class="settingsRowTitle">${svgIcon("bulb")} Pintasan Keyboard</span>
+            <span class="settingsRowDesc">Soalin v${escapeHtml(appVer)}</span>
+          </div>
+          <button type="button" class="backupBtn" id="settingsKbdHelpBtn">Lihat</button>
         </div>
       </div>
     </div>
@@ -258,7 +270,13 @@ function getPkgProgressInfo(p) {
 function renderPickerScreen() {
   const streak = typeof getStudyStreak === "function" ? getStudyStreak() : { target: 20, currentStreak: 0, longestStreak: 0, todayCount: 0 };
   const streakPct = streak.target > 0 ? Math.min(100, Math.round((streak.todayCount / streak.target) * 100)) : 0;
-  const pkgPctVal = (p) => { const pr = getPkgProgressInfo(p); return pr ? pr.pct : 0; };
+  // Cache hasil localStorage per paket sekali saja untuk filter, sort, dan badge.
+  const progCache = new Map();
+  const getProg = (p) => {
+    if (!progCache.has(p.id)) progCache.set(p.id, getPkgProgressInfo(p));
+    return progCache.get(p.id);
+  };
+  const pkgPctVal = (p) => { const pr = getProg(p); return pr ? pr.pct : 0; };
   const grouped = {};
   if (pickerFilter !== "custom") {
     packageManifest.forEach((p) => {
@@ -360,7 +378,7 @@ function renderPickerScreen() {
           ${pkgs.map((p) => `
             <button class="packageItem${activePackage && activePackage.id === p.id ? " active" : ""}" data-pkg="${escapeAttr(p.id)}">
               <span class="pkgTitle">${(p.isDevPkg || (p.tier && p.tier !== "reguler")) ? `${svgIcon("dev")} ` : ""}${escapeHtml(p.title)}</span>
-              ${(() => { const pr = getPkgProgressInfo(p); return `<span class="pkgMeta">${p.count} soal${p.convertedAt ? " \u00B7 " + formatDateShort(p.convertedAt) : ""}${pr ? ` <span class="pkgProgBadge${pr.pct >= 100 ? " done" : ""}">${pr.ans}/${pr.total} (${pr.pct}%)</span>` : ""}</span>`; })()}
+              ${(() => { const pr = getProg(p); return `<span class="pkgMeta">${p.count} soal${p.convertedAt ? " \u00B7 " + formatDateShort(p.convertedAt) : ""}${pr ? ` <span class="pkgProgBadge${pr.pct >= 100 ? " done" : ""}">${pr.ans}/${pr.total} (${pr.pct}%)</span>` : ""}</span>`; })()}
             </button>
           `).join("")}
         </div>
@@ -496,7 +514,7 @@ function attachPickerHandlers() {
       };
       if (theme === "p5") {
         btn.classList.add("p5WiggleSelect");
-        setTimeout(proceed, 480); // biarin animasi wiggle kelar dulu sebelum pindah layar
+        setTimeout(proceed, 220);
       } else {
         await proceed();
       }
@@ -746,6 +764,8 @@ function attachPickerHandlers() {
 
   const pickerSettingsJump = document.getElementById("pickerSettingsJump");
   if (pickerSettingsJump) pickerSettingsJump.addEventListener("click", () => { settingsOpen = true; studioOpen = false; pickerOpen = false; render(); });
+  const settingsKbdHelpBtn = document.getElementById("settingsKbdHelpBtn");
+  if (settingsKbdHelpBtn && typeof toggleKbdHelpModal === "function") settingsKbdHelpBtn.addEventListener("click", () => toggleKbdHelpModal());
   const drawerOpenBtn = document.getElementById("drawerOpenBtn");
   if (drawerOpenBtn) drawerOpenBtn.addEventListener("click", () => { drawerOpen = true; render(); });
   const pickerStudioQuickBtn = document.getElementById("pickerStudioQuickBtn");

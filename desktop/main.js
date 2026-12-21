@@ -98,6 +98,12 @@ function saveWindowState(win) {
 
 function registerAppProtocol(webRoot) {
   const resolvedRoot = path.resolve(webRoot);
+  const indexFallback = path.join(resolvedRoot, "index.html");
+  // In-memory cache untuk aset statis agar Electron tidak baca disk berulang kali.
+  const assetCache = new Map();
+  const MAX_CACHE_BYTES = 24 * 1024 * 1024;
+  let cachedBytes = 0;
+
   protocol.handle(APP_SCHEME, async (request) => {
     const url = new URL(request.url);
     if (url.hostname !== APP_HOST) {
@@ -109,16 +115,28 @@ function registerAppProtocol(webRoot) {
       relPath = "/index.html";
     }
 
+    const hit = assetCache.get(relPath);
+    if (hit) {
+      return new Response(hit.data, { status: 200, headers: hit.headers });
+    }
+
     const candidate = path.resolve(resolvedRoot, "." + relPath);
     if (candidate !== resolvedRoot && !candidate.startsWith(resolvedRoot + path.sep)) {
       return new Response("Forbidden", { status: 403 });
     }
 
     let targetFile = candidate;
-    if (!fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
-      const indexFallback = path.join(resolvedRoot, "index.html");
-      if (!path.extname(relPath) && fs.existsSync(indexFallback)) {
-        targetFile = indexFallback;
+    let st = null;
+    try { st = await fs.promises.stat(targetFile); } catch { st = null; }
+    if (!st || st.isDirectory()) {
+      if (!path.extname(relPath)) {
+        try {
+          const fbStat = await fs.promises.stat(indexFallback);
+          if (fbStat.isFile()) targetFile = indexFallback;
+          else return new Response("Not Found", { status: 404 });
+        } catch {
+          return new Response("Not Found", { status: 404 });
+        }
       } else {
         return new Response("Not Found", { status: 404 });
       }
@@ -126,14 +144,17 @@ function registerAppProtocol(webRoot) {
 
     const ext = path.extname(targetFile).toLowerCase();
     const contentType = MIME_TYPES[ext] || "application/octet-stream";
+    const isDynamic = targetFile === indexFallback || relPath === "/sw.js" || relPath.endsWith("/manifest.js");
+    const headers = {
+      "Content-Type": contentType,
+      "Cache-Control": isDynamic ? "no-cache" : "public, max-age=31536000, immutable",
+    };
     const data = await fs.promises.readFile(targetFile);
-    return new Response(data, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "no-cache",
-      },
-    });
+    if (!isDynamic && data.byteLength <= 4 * 1024 * 1024 && cachedBytes + data.byteLength <= MAX_CACHE_BYTES) {
+      assetCache.set(relPath, { data, headers });
+      cachedBytes += data.byteLength;
+    }
+    return new Response(data, { status: 200, headers });
   });
 }
 
@@ -206,6 +227,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      spellcheck: false,
+      backgroundThrottling: true,
     },
   });
 

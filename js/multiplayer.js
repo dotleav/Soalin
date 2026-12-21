@@ -69,9 +69,35 @@ function mpTick() {
   document.querySelector(".cbtTimer")?.classList.toggle("urgent", rem <= 60000);
 }
 
+const MP_FIREBASE_SCRIPTS = [
+  { src: "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js", integrity: "sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9" },
+  { src: "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js", integrity: "sha384-E3vxFxXu8FhW5kvqdQJ5Yf8ugrV7iCJP8jgnItRH2Rk8Q08cJzJGTi/oMC3FEp3j" },
+  { src: "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js", integrity: "sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" },
+  { src: "https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js", integrity: "sha384-1/m+A1jVWbD3yiK3/vtFvm1+LjK1WLpSoDY+Kaxppwn/yP9BVSgdHTNQVOjrzUO5" },
+];
+let _mpSdkPromise = null;
+function ensureFirebaseSdk() {
+  if (typeof firebase !== "undefined" && typeof firebase.database === "function") return Promise.resolve();
+  if (_mpSdkPromise) return _mpSdkPromise;
+  _mpSdkPromise = MP_FIREBASE_SCRIPTS.reduce((chain, spec) => chain.then(() => new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = spec.src;
+    s.integrity = spec.integrity;
+    s.crossOrigin = "anonymous";
+    s.async = false;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("Gagal memuat Firebase SDK. Cek koneksi internet."));
+    document.head.appendChild(s);
+  })), Promise.resolve()).catch((err) => {
+    _mpSdkPromise = null;
+    throw err;
+  });
+  return _mpSdkPromise;
+}
+
 function mpInit() {
   if (mpAuthPromise) return mpAuthPromise;
-  mpAuthPromise = new Promise((resolve, reject) => {
+  mpAuthPromise = ensureFirebaseSdk().then(() => new Promise((resolve, reject) => {
     if (typeof firebase === "undefined" || typeof FIREBASE_CONFIG === "undefined" || FIREBASE_CONFIG.apiKey === "GANTI") {
       reject(new Error("Firebase belum dikonfigurasi (isi js/firebase-config.js)"));
       return;
@@ -96,6 +122,9 @@ function mpInit() {
       if (user) { mpUid = user.uid; resolve(user.uid); }
     });
     firebase.auth().signInAnonymously().catch(reject);
+  })).catch((err) => {
+    mpAuthPromise = null;
+    throw err;
   });
   return mpAuthPromise;
 }

@@ -41,12 +41,20 @@
     --radius-md: 2px;
     --radius-sm: 0px;
 
+    background-color: #0b0b0e;
+  }
+  body.p5::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
     background:
       radial-gradient(ellipse 65% 38% at 8% 6%, rgba(255, 0, 34, 0.20), transparent 58%),
       radial-gradient(ellipse 45% 45% at 92% 96%, rgba(28, 254, 255, 0.08), transparent 60%),
       linear-gradient(165deg, #0b0b0e 0%, #170609 55%, #0b0b0e 100%);
-    background-attachment: fixed;
   }
+  body.p5 #app { position: relative; z-index: 1; }
 
   /* ── Display font untuk judul, label, angka, & tombol pendek ── */
   body.p5 h1,
@@ -999,7 +1007,6 @@
       radial-gradient(600px 320px at 12% -8%, #3a2a7a55, transparent 60%),
       radial-gradient(560px 340px at 110% 12%, #ff5d8f22, transparent 55%),
       var(--bg);
-    background-attachment: fixed;
     color: var(--text-secondary);
     -webkit-font-smoothing: antialiased;
   }

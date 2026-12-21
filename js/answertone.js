@@ -44,12 +44,14 @@ function answertoneAttr(str) {
   return String(str ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 function answertoneMakeAudio(src) {
-  const a = new Audio(src);
+  const a = new Audio();
+  a.preload = "none";
+  a.src = src;
   a.volume = volume;
   return a;
 }
 function answertoneRefresh() {
-  if (document.getElementById("answertoneCard") && typeof render === "function") render();
+  if (answertoneOpen && document.getElementById("answertoneCard") && typeof render === "function") render();
 }
 
 // Dipanggil dari core.js begitu audio/manifest.js selesai dimuat.
@@ -233,5 +235,9 @@ function attachAnswertoneHandlers() {
   }
 }
 
-// Muat suara sendiri begitu halaman dibuka.
-answertoneLoadCustom();
+// Muat suara sendiri saat idle supaya boot pertama tidak terhambat IndexedDB.
+if (typeof requestIdleCallback === "function") {
+  requestIdleCallback(() => { answertoneLoadCustom(); }, { timeout: 1500 });
+} else {
+  setTimeout(() => { answertoneLoadCustom(); }, 200);
+}

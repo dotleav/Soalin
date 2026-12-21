@@ -97,10 +97,17 @@ function handleAnswerBiasa(qId, letter) {
     const newCard = tmp.firstElementChild;
     if (newCard) {
       cardEl.replaceWith(newCard);
-      const quizzableAll = allQuestions.filter(x => !x.isBroken && !x.isIsian);
-      const totalQ = quizzableAll.length;
-      const answeredCount = quizzableAll.filter(x => biasaAnswersMap[x.id] !== undefined && biasaAnswersMap[x.id] !== null).length;
-      const correctCount = quizzableAll.filter(x => biasaAnswersMap[x.id] === x.answer).length;
+      let totalQ = 0, answeredCount = 0, correctCount = 0;
+      for (let i = 0; i < allQuestions.length; i++) {
+        const x = allQuestions[i];
+        if (x.isBroken || x.isIsian) continue;
+        totalQ++;
+        const a = biasaAnswersMap[x.id];
+        if (a !== undefined && a !== null) {
+          answeredCount++;
+          if (a === x.answer) correctCount++;
+        }
+      }
       const trackerCount = app.querySelector(".tracker .count");
       const trackerSub = app.querySelector(".tracker .sub");
       if (trackerCount) trackerCount.textContent = `${answeredCount}/${totalQ}`;

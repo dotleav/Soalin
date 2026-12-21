@@ -149,9 +149,8 @@ body.doksli .pickerHeader::after { display: none; }
 
 /* Mode bar & Filter bar */
 body.doksli .modeBar {
-  background: rgba(255, 253, 249, 0.94);
+  background: rgba(255, 253, 249, 0.97);
   border-bottom: 1.5px solid var(--border);
-  backdrop-filter: blur(6px);
 }
 body.doksli .filterBar {
   background: rgba(246, 242, 232, 0.96);
@@ -494,9 +493,8 @@ body.koceng .pickerHeader::after { display: none; }
 
 /* Mode bar */
 body.koceng .modeBar {
-  background: rgba(255, 253, 249, 0.92);
+  background: rgba(255, 253, 249, 0.97);
   border-bottom: 1.5px solid var(--border);
-  backdrop-filter: blur(8px);
 }
 
 /* Cards */
@@ -766,9 +764,8 @@ body.capy .pickerHeader::after { display: none; }
 
 /* Mode bar */
 body.capy .modeBar {
-  background: rgba(252, 253, 248, 0.92);
+  background: rgba(252, 253, 248, 0.97);
   border-bottom: 1.5px solid var(--border);
-  backdrop-filter: blur(8px);
 }
 
 /* Cards */
