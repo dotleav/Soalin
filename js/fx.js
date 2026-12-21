@@ -220,7 +220,11 @@ function toggleMute() {
   localStorage.setItem(MUTE_KEY, String(isMuted));
   if (isMuted) {
     // Berhenti LANGSUNG, bukan nunggu suara yang lagi jalan selesai duluan.
-    try { currentAudio?.pause(); if (currentAudio) currentAudio.currentTime = 0; } catch { /* noop */ }
+    if (typeof answertoneStop === "function") answertoneStop();
+    else {
+      try { currentAudio?.pause(); if (currentAudio && currentAudio.readyState > 0) currentAudio.currentTime = 0; } catch { /* noop */ }
+      currentAudio = null;
+    }
   }
   render();
 }

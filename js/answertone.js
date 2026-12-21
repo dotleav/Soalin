@@ -98,7 +98,10 @@ async function answertoneLoadCustom() {
   } catch (err) {
     console.warn("[answertone] gagal baca suara sendiri:", err);
   }
-  soundCatalog.filter((s) => s.custom && s.url).forEach((s) => { try { URL.revokeObjectURL(s.url); } catch { /* noop */ } });
+  soundCatalog.filter((s) => s.custom && s.url).forEach((s) => {
+    if (currentAudio === s.audio) answertoneStop();
+    try { URL.revokeObjectURL(s.url); } catch { /* noop */ }
+  });
   soundCatalog = soundCatalog.filter((s) => !s.custom);
   for (const r of recs) {
     const url = URL.createObjectURL(r.blob);
@@ -126,7 +129,8 @@ async function answertoneDelete(id) {
   if (!s || !s.custom) return;
   if (!confirm(`Hapus suara "${s.name}"?`)) return;
   try { await answertoneTx("readwrite", (st) => st.delete(id)); } catch (err) { console.warn("[answertone] gagal hapus:", err); }
-  try { s.audio.pause(); } catch { /* noop */ }
+  if (currentAudio === s.audio) answertoneStop();
+  else try { s.audio.pause(); } catch { /* noop */ }
   delete answertoneSettings[id];
   answertoneSave();
   await answertoneLoadCustom();
@@ -140,13 +144,27 @@ function answertoneCandidates(correct) {
     return cfg.on && (cfg.trigger === "both" || cfg.trigger === want);
   });
 }
-function answertoneStart(s) {
+function answertoneStop() {
+  if (!currentAudio) return;
   try {
-    s.audio.pause();
-    s.audio.currentTime = 0;
-    currentAudio = s.audio;
-    s.audio.play().catch(() => {});
+    currentAudio.pause();
+    if (currentAudio.readyState > 0) currentAudio.currentTime = 0;
   } catch { /* noop */ }
+  currentAudio = null;
+}
+function answertoneStart(s) {
+  if (!s || !s.audio) return;
+  answertoneStop();
+  try {
+    if (s.audio.readyState > 0) s.audio.currentTime = 0;
+    s.audio.volume = volume;
+    currentAudio = s.audio;
+    s.audio.play().catch(() => {
+      if (currentAudio === s.audio) currentAudio = null;
+    });
+  } catch {
+    if (currentAudio === s.audio) currentAudio = null;
+  }
 }
 function answertonePlay(correct) {
   let list = answertoneCandidates(correct);
