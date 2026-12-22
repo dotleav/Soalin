@@ -270,6 +270,23 @@
   z-index: 95;
 }
 .pkgTabBar::-webkit-scrollbar { display: none; }
+/* Keep sticky headerZone & collapsed toggle visible below sticky multi-tab bar */
+.pkgTabBar ~ .headerZone {
+  top: 43px;
+}
+.headerZone:has(.collapsedToggleWrap) {
+  pointer-events: none;
+}
+.collapsedToggleWrap {
+  pointer-events: auto;
+}
+.collapsedToggleWrap .hideToggleBtn {
+  background: var(--card);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+.collapsedToggleWrap .collapsedTrackerPill {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
 .pkgTab {
   display: inline-flex;
   align-items: center;
