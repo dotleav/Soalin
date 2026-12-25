@@ -34,7 +34,12 @@ function renderHeaderZone() {
   const pomoRunning = typeof pomoActive !== "undefined" && pomoActive;
   const pomoStarted = typeof pomoActive !== "undefined" && (pomoRunning || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== (pomoIsBreak ? 300 : 1500)));
   const pomoTimeStr = typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00";
-  const hasActiveMoreOpt = activeShuffle || optShufOn || pomoRunning;
+  const pomoPhaseTxt = pomoIsBreak ? "Istirahat" : "Fokus";
+  const pomoIcon = pomoIsBreak ? "hdr-fokus-break" : (pomoRunning ? "hdr-fokus-active" : "hdr-fokus");
+  const pomoTip = `${pomoPhaseTxt} (${pomoTimeStr})${pomoRunning ? " · klik jeda" : " · klik mulai"}`;
+  const toneOn = !isMuted;
+  const toneTip = toneOn ? "Answertone (ON)" : "Answertone (OFF)";
+  const hasActiveMoreOpt = pomoRunning || toneOn || (showFilterBar && (activeShuffle || optShufOn));
 
   const collapsedPill = miniTracker;
   return `
@@ -57,69 +62,64 @@ function renderHeaderZone() {
       </div>
 
       <div class="modeBar">
-        <div class="modeBarInner">
-          <button type="button" class="menuTriggerBtn" id="drawerOpenBtn" data-tip="Menu" data-tip-pos="bottom" aria-label="Buka menu">${svgIcon("menu")}</button>
-          <button class="hideToggleBtn${headerHidden ? " active" : ""}" id="hideHeaderBtn" data-tip="Sembunyikan header" data-tip-pos="bottom" title="Sembunyikan header" aria-label="Sembunyikan header">
-            <span class="arrow">${svgIcon("chevron-up")}</span>
-          </button>
-          <button type="button" class="muteBtn${isMuted ? "" : " on"}" id="muteBtn" aria-pressed="${!isMuted}" aria-label="${isMuted ? "Nyalakan suara" : "Matikan suara"}" title="${isMuted ? "Nyalakan suara" : "Matikan suara"}">${isMuted ? svgIcon("speaker-off") : svgIcon("speaker")}</button>
-          <div class="modeSegGroup" role="group" aria-label="Mode belajar">
-            <button class="pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa">Latihan</button>
-            <button class="pillBtn${quizMode === "tentamen" ? " active" : ""}" data-mode="tentamen">Mode Ujian</button>
+        <div class="modeBarInner" role="toolbar" aria-label="Header kuis">
+          <div class="hBarCluster">
+            <button type="button" class="hBarBtn tipLeft menuTriggerBtn" id="drawerOpenBtn" data-tip="Menu" data-tip-pos="bottom" aria-label="Menu">${svgIcon("hdr-menu")}</button>
+            <button type="button" class="hBarBtn hideToggleBtn" id="hideHeaderBtn" data-tip="Sembunyikan header" data-tip-pos="bottom" aria-label="Sembunyikan header">${svgIcon("hdr-hide")}</button>
+            <button type="button" class="hBarBtn kbdHelpBtn" id="kbdHelpBtn" data-tip="Pintasan Keyboard (?)" data-tip-pos="bottom" aria-label="Pintasan Keyboard">${svgIcon("hdr-kbd")}</button>
+            <span class="hBarSep" aria-hidden="true"></span>
+            <button type="button" class="hBarBtn pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa" data-tip="Latihan" data-tip-pos="bottom" aria-label="Latihan" aria-pressed="${quizMode === "biasa"}">${svgIcon("hdr-latihan")}</button>
+            <button type="button" class="hBarBtn pillBtn${quizMode === "tentamen" ? " active isExam" : ""}" data-mode="tentamen" data-tip="Mode Ujian" data-tip-pos="bottom" aria-label="Mode Ujian" aria-pressed="${quizMode === "tentamen"}">${svgIcon("hdr-ujian")}</button>
+            <span class="hBarSep modeBarDesktopTool" aria-hidden="true"></span>
+            <button type="button" class="hBarBtn modeBarDesktopTool${pomoRunning ? (pomoIsBreak ? " isBreak hasDot" : " active hasDot") : ""}${pomoStarted ? " pomoStarted" : ""}" id="pomoBtn" data-phase="${pomoIsBreak ? "break" : "focus"}" data-tip="${pomoTip}" data-tip-pos="bottom" aria-label="${pomoTip}">${svgIcon(pomoIcon)}<span class="hBarDot" aria-hidden="true"></span></button>
+            <button type="button" class="hBarBtn muteBtn modeBarDesktopTool${toneOn ? " active on hasDot" : ""}" id="muteBtn" aria-pressed="${toneOn}" data-tip="${toneTip}" data-tip-pos="bottom" aria-label="${toneTip}">${svgIcon(toneOn ? "hdr-tone-on" : "hdr-tone-off")}<span class="hBarDot" aria-hidden="true"></span></button>
+            ${showFilterBar ? `<button type="button" class="hBarBtn shuffleBtn modeBarDesktopTool${activeShuffle ? " active hasDot" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" data-tip="Acak urutan Soal (${activeShuffle ? "ON" : "OFF"})" data-tip-pos="bottom" aria-label="Acak urutan Soal">${svgIcon("hdr-shuffle-q")}<span class="hBarDot" aria-hidden="true"></span></button><button type="button" class="hBarBtn shuffleBtn modeBarDesktopTool${optShufOn ? " active hasDot" : ""}" id="optShuffleBtn" aria-pressed="${optShufOn}" data-tip="Acak Urutan opsi (${optShufOn ? "ON" : "OFF"})" data-tip-pos="bottom" aria-label="Acak Urutan opsi">${svgIcon("hdr-shuffle-opt")}<span class="hBarDot" aria-hidden="true"></span></button>` : ""}
+            ${showReset ? `<button type="button" class="hBarBtn resetBtn tipRight isDanger modeBarDesktopTool" id="resetBtn" data-tip="Reset Progress" data-tip-pos="bottom" aria-label="Reset Progress">${svgIcon("hdr-reset")}</button>` : ""}
           </div>
-          ${showFilterBar ? `<button class="shuffleBtn iconBtn modeBarDesktopTool${activeShuffle ? " active" : ""}" id="shuffleBtn" aria-pressed="${activeShuffle}" aria-label="Acak soal" title="Acak soal: ${activeShuffle ? "ON" : "OFF"}">${svgIcon("shuffle")} <span class="lbl">Acak ${activeShuffle ? "ON" : "OFF"}</span></button><button class="shuffleBtn iconBtn modeBarDesktopTool${optShufOn ? " active" : ""}" id="optShuffleBtn" aria-pressed="${optShufOn}" aria-label="Acak opsi" title="Acak urutan opsi A–E">${svgIcon("list")} <span class="lbl">Opsi ${optShufOn ? "Acak" : "Urut"}</span></button>` : ""}
-          ${showReset ? `<button class="resetBtn iconBtn modeBarDesktopTool" id="resetBtn" title="Reset" aria-label="Reset">${svgIcon("reset")} <span class="lbl">Reset</span></button>` : ""}
-          <button type="button" class="shuffleBtn iconBtn modeBarDesktopTool${pomoRunning ? " active" : ""}${pomoStarted ? " pomoStarted" : ""}" id="pomoBtn" data-phase="${pomoIsBreak ? "break" : "focus"}" aria-label="Timer Pomodoro" title="Timer Pomodoro (klik mulai/jeda)">${svgIcon("timer")} <span class="lbl mono" id="pomoLabel"><span class="pomoPhase">${pomoIsBreak ? "Istirahat" : "Fokus"}</span> <span class="pomoTime">${pomoTimeStr}</span></span></button>${pomoStarted ? `<button type="button" class="pomoResetBtn modeBarDesktopTool" id="pomoResetBtn" aria-label="Reset timer Pomodoro" title="Reset Pomodoro">${svgIcon("reset")}</button>` : ""}
-          <button type="button" class="kbdHelpBtn modeBarDesktopTool" id="kbdHelpBtn" title="Pintasan keyboard (?)" aria-label="Pintasan keyboard">?</button>
-          <button type="button" class="quizMoreBtn${hasActiveMoreOpt ? " hasActive" : ""}${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? " open" : ""}" id="quizMoreBtn" aria-expanded="${typeof quizMoreOpen !== "undefined" && quizMoreOpen}" aria-controls="quizMoreMenu" aria-label="Opsi kuis" title="Opsi kuis">${svgIcon("settings")}<span class="quizMoreLbl">Opsi</span>${hasActiveMoreOpt ? `<span class="quizMoreDot" aria-hidden="true"></span>` : ""}</button>
+          <button type="button" class="hBarBtn tipRight quizMoreBtn${hasActiveMoreOpt ? " hasActive hasDot" : ""}${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? " open active" : ""}" id="quizMoreBtn" data-tip="Opsi" data-tip-pos="bottom" aria-expanded="${typeof quizMoreOpen !== "undefined" && quizMoreOpen}" aria-controls="quizMoreMenu" aria-label="Opsi">${svgIcon("hdr-opsi")}<span class="hBarDot" aria-hidden="true"></span></button>
         </div>
         ${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? `
-        <div class="quizMorePopover" id="quizMoreMenu" role="menu" aria-label="Opsi kuis">
-          ${showFilterBar ? `
-          <button type="button" class="quizMoreItem${activeShuffle ? " active" : ""}" role="menuitemcheckbox" aria-checked="${activeShuffle}" data-more-proxy="shuffleBtn">
-            <span class="quizMoreItemIcon">${svgIcon("shuffle")}</span>
-            <span class="quizMoreItemText">Acak urutan soal</span>
-            <span class="quizMoreState">${activeShuffle ? "ON" : "OFF"}</span>
-          </button>
-          <button type="button" class="quizMoreItem${optShufOn ? " active" : ""}" role="menuitemcheckbox" aria-checked="${optShufOn}" data-more-proxy="optShuffleBtn">
-            <span class="quizMoreItemIcon">${svgIcon("list")}</span>
-            <span class="quizMoreItemText">Acak urutan opsi (A–E)</span>
-            <span class="quizMoreState">${optShufOn ? "ON" : "OFF"}</span>
-          </button>` : ""}
-          <button type="button" class="quizMoreItem${pomoRunning ? " active" : ""}" role="menuitem" data-more-proxy="pomoBtn">
-            <span class="quizMoreItemIcon">${svgIcon("timer")}</span>
-            <span class="quizMoreItemText">Pomodoro (${pomoIsBreak ? "Istirahat" : "Fokus"})</span>
+        <div class="quizMorePopover" id="quizMoreMenu" role="menu" aria-label="Opsi">
+          <button type="button" class="quizMoreItem${pomoRunning ? (pomoIsBreak ? " isBreak" : " active") : ""}" role="menuitem" data-more-proxy="pomoBtn">
+            <span class="quizMoreItemIcon">${svgIcon(pomoIcon)}</span>
+            <span class="quizMoreItemText">${pomoPhaseTxt}</span>
             <span class="quizMoreState mono">${pomoTimeStr}</span>
           </button>
           ${pomoStarted ? `
           <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="pomoResetBtn">
-            <span class="quizMoreItemIcon">${svgIcon("reset")}</span>
+            <span class="quizMoreItemIcon">${svgIcon("hdr-reset")}</span>
             <span class="quizMoreItemText">Reset Pomodoro</span>
-            <span class="quizMoreState">25:00</span>
+            <span class="quizMoreState mono">25:00</span>
           </button>` : ""}
-          <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="hideHeaderBtn">
-            <span class="quizMoreItemIcon">${svgIcon("chevron-up")}</span>
-            <span class="quizMoreItemText">Sembunyikan header</span>
+          <button type="button" class="quizMoreItem${toneOn ? " active" : ""}" role="menuitemcheckbox" aria-checked="${toneOn}" data-more-proxy="muteBtn">
+            <span class="quizMoreItemIcon">${svgIcon(toneOn ? "hdr-tone-on" : "hdr-tone-off")}</span>
+            <span class="quizMoreItemText">Answertone</span>
+            <span class="quizMoreState">${toneOn ? "ON" : "OFF"}</span>
           </button>
-          <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="kbdHelpBtn">
-            <span class="quizMoreItemIcon">${svgIcon("bulb")}</span>
-            <span class="quizMoreItemText">Pintasan keyboard</span>
-            <span class="quizMoreState">?</span>
+          ${showFilterBar ? `
+          <button type="button" class="quizMoreItem${activeShuffle ? " active" : ""}" role="menuitemcheckbox" aria-checked="${activeShuffle}" data-more-proxy="shuffleBtn">
+            <span class="quizMoreItemIcon">${svgIcon("hdr-shuffle-q")}</span>
+            <span class="quizMoreItemText">Acak urutan Soal</span>
+            <span class="quizMoreState">${activeShuffle ? "ON" : "OFF"}</span>
           </button>
+          <button type="button" class="quizMoreItem${optShufOn ? " active" : ""}" role="menuitemcheckbox" aria-checked="${optShufOn}" data-more-proxy="optShuffleBtn">
+            <span class="quizMoreItemIcon">${svgIcon("hdr-shuffle-opt")}</span>
+            <span class="quizMoreItemText">Acak Urutan opsi</span>
+            <span class="quizMoreState">${optShufOn ? "ON" : "OFF"}</span>
+          </button>` : ""}
           ${showReset ? `
           <div class="quizMoreSep"></div>
           <button type="button" class="quizMoreItem danger" role="menuitem" id="quizMoreResetBtn">
-            <span class="quizMoreItemIcon">${svgIcon("trash")}</span>
-            <span class="quizMoreItemText">Reset progres</span>
+            <span class="quizMoreItemIcon">${svgIcon("hdr-reset")}</span>
+            <span class="quizMoreItemText">Reset Progress</span>
           </button>` : ""}
         </div>` : ""}
       </div>`}
 
       ${headerHidden ? `
       <div class="collapsedToggleWrap">
-        <button type="button" class="hideToggleBtn" id="hideHeaderBtn" title="Tampilkan header" aria-label="Tampilkan header">
-          <span class="arrow" style="transform:rotate(180deg);">${svgIcon("chevron-up")}</span>
-        </button>
+        <button type="button" class="hBarBtn tipLeft hideToggleBtn" id="hideHeaderBtn" data-tip="Tampilkan header" data-tip-pos="bottom" aria-label="Tampilkan header">${svgIcon("hdr-show")}</button>
+        <button type="button" class="collapsedFocusPill${pomoRunning ? (pomoIsBreak ? " isBreak" : " active") : ""}" id="pomoFloatBtn" data-tip="${pomoTip}" data-tip-pos="bottom" aria-label="${pomoTip}">${svgIcon(pomoIcon)}<span class="mono" id="pomoFloatTime">${pomoTimeStr}</span></button>
         ${collapsedPill ? `<span class="collapsedTrackerPill mono" aria-label="Progres">${collapsedPill}</span>` : ""}
       </div>` : ""}
     </div>

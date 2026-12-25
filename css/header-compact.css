@@ -1,14 +1,14 @@
-/* ── Header kompak untuk semua tema ───────────────────────────────────────────
-   Tinggi header dibatasi supaya ruang soal lebih lega di HP: judul satu baris,
-   folder di kiri judul, angka tracker sejajar folder, kategori dan teks progress
-   tidak ditulis. Dimuat paling akhir supaya berlaku di atas aturan tema. */
+/* ── Header kompak & toolbar ikon seragam untuk semua tema ───────────────────
+   Semua tombol header memakai satu container seragam (36×36px) dengan ikon SVG
+   kustom (grid 24×24, stroke 1.75) dan tooltip saat hover/fokus. Dimuat paling
+   akhir supaya konsisten di atas aturan tema. */
 .headerZone::after { display: none !important; }
 .headerZone::before { height: 3px !important; }
 header { padding: 6px 0 !important; }
 .headerInner { padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)) !important; }
 .titleRow { flex-wrap: nowrap !important; align-items: center !important; gap: 10px !important; }
 .titleRow > div:first-child { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important; min-width: 0 !important; flex: 1 1 auto !important; }
-.pkgSwitchBtn { flex: none !important; width: 34px !important; height: 34px !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+.pkgSwitchBtn { flex: none !important; width: 34px !important; height: 34px !important; min-width: 0 !important; padding: 0 !important; margin: 0 0 0 4px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
 .pkgSwitchBtn .lbl { display: none !important; }
 .pkgSwitchBtn svg { width: 1.1rem !important; height: 1.1rem !important; }
 h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !important; line-height: 1.25 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
@@ -16,47 +16,208 @@ h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !
 .tracker { flex: none !important; align-self: center !important; margin-left: 0 !important; min-width: 0 !important; }
 .tracker .count { font-size: 0.95rem !important; line-height: 1.2 !important; }
 .tracker .sub { font-size: 0.72rem !important; line-height: 1.2 !important; }
-.modeBar { padding: 6px 0 !important; }
-.modeBarInner { gap: 6px !important; }
 .progressTop { display: none !important; }
 .progressCard { padding: 8px 12px !important; margin-bottom: 8px !important; }
 
-/* Toolbar satu baris di semua tema: tinggi seragam, tanpa tombol gepeng atau teks turun baris */
-.modeBar { position: relative !important; }
-.modeBarInner { flex-wrap: nowrap !important; overflow-x: visible !important; scrollbar-width: none !important; padding-right: 12px !important; }
-.modeBarInner::-webkit-scrollbar { display: none; }
+/* ── Toolbar ikon seragam (tanpa card/pill berbeda-beda) ─────────────────── */
+.modeBar { position: relative !important; padding: 6px 0 !important; }
+.modeBarInner {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow: visible !important;
+  padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)) !important;
+}
 .modeBarInner > * { flex-shrink: 0 !important; }
-.modeSegGroup { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; }
-.pillBtn { white-space: nowrap !important; height: 34px !important; padding: 0 12px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
-.hideToggleBtn, .muteBtn, .kbdHelpBtn { height: 34px !important; min-width: 34px !important; }
-.shuffleBtn .lbl, .resetBtn .lbl { display: none !important; }
-.shuffleBtn, .resetBtn { width: 34px !important; height: 34px !important; min-width: 34px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; }
-/* Popover Opsi Kuis (layar kecil): semua alat berlabel rapi tanpa scroll terpotong */
-.quizMoreBtn {
-  position: relative;
-  margin-left: auto;
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1.5px solid var(--border);
-  background: var(--card-soft);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
+
+.hBarCluster {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  cursor: pointer;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--border);
+  background: var(--card);
 }
-.quizMoreBtn.open, .quizMoreBtn.hasActive { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.quizMoreDot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.hBarSep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-light, var(--border));
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+/* Override seragam untuk SEMUA tombol ikon di header & floating bar */
+.hBarBtn {
+  position: relative !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: var(--radius-sm, 9px) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: var(--muted) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  opacity: 1 !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease !important;
+}
+.hBarBtn svg {
+  width: 20px !important;
+  height: 20px !important;
+  flex: none !important;
+  display: block !important;
+}
+.hBarBtn:hover {
+  background: var(--card-soft) !important;
+  color: var(--text) !important;
+}
+.hBarBtn:active { transform: scale(0.93) !important; }
+.hBarBtn:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
+
+/* Status aktif tetap dalam footprint 36×36px yang sama persis */
+.hBarBtn.active,
+.hBarBtn.on.active {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+.hBarBtn.isExam.active {
+  background: color-mix(in srgb, var(--blue, var(--accent)) 14%, transparent) !important;
+  border-color: var(--blue, var(--accent)) !important;
+  color: var(--blue, var(--accent)) !important;
+}
+.hBarBtn.isBreak {
+  background: color-mix(in srgb, var(--correct, #23997a) 15%, transparent) !important;
+  border-color: var(--correct, #23997a) !important;
+  color: var(--correct, #23997a) !important;
+}
+.hBarBtn.isDanger:hover,
+.hBarBtn.armed {
+  background: rgba(224, 96, 74, 0.14) !important;
+  border-color: var(--wrong, #e0604a) !important;
+  color: var(--wrong, #e0604a) !important;
+}
+.hBarBtn.armed {
+  animation: hBarArmPulse 0.85s ease-in-out infinite alternate !important;
+}
+@keyframes hBarArmPulse {
+  from { opacity: 1; }
+  to { opacity: 0.7; }
+}
+
+/* Titik indikator kecil untuk toggle ON */
+.hBarDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 140ms ease, transform 140ms ease;
+  pointer-events: none;
+}
+.hBarBtn.isBreak .hBarDot { background: var(--correct, #23997a); }
+.hBarBtn.hasDot .hBarDot { opacity: 1; transform: scale(1); }
+
+/* Tooltip di tepi kiri/kanan agar tidak terpotong layar */
+.hBarBtn.tipLeft[data-tip]::after { left: 0; transform: translateX(0) translateY(-3px); }
+.hBarBtn.tipLeft[data-tip]:hover::after,
+.hBarBtn.tipLeft[data-tip]:focus-visible::after { transform: translateX(0) translateY(0); }
+.hBarBtn.tipRight[data-tip]::after { left: auto; right: 0; transform: translateX(0) translateY(-3px); }
+.hBarBtn.tipRight[data-tip]:hover::after,
+.hBarBtn.tipRight[data-tip]:focus-visible::after { transform: translateX(0) translateY(0); }
+.hBarBtn.armed[data-tip]::after {
+  opacity: 1 !important;
+  transform: translateX(0) translateY(0) !important;
+}
+
+/* ── Floating Collapsed Bar saat header disembunyikan ─────────────────────── */
+.collapsedToggleWrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  margin: 6px 0 6px max(12px, env(safe-area-inset-left)) !important;
+  border-radius: var(--radius-md, 12px) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--card) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16) !important;
+  pointer-events: auto !important;
+}
+.collapsedFocusPill {
+  position: relative;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm, 9px);
+  border: 1px solid transparent;
+  background: var(--card-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.collapsedFocusPill svg { width: 17px; height: 17px; flex: none; }
+.collapsedFocusPill:hover { color: var(--text); border-color: var(--border); }
+.collapsedFocusPill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.collapsedFocusPill.isBreak {
+  background: color-mix(in srgb, var(--correct, #23997a) 15%, transparent);
+  border-color: var(--correct, #23997a);
+  color: var(--correct, #23997a);
+}
+.collapsedTrackerPill {
+  height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: var(--radius-sm, 9px) !important;
+  border: 1px solid transparent !important;
+  background: var(--card-soft) !important;
+  color: var(--text) !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  box-shadow: none !important;
+}
+
+/* ── Tombol Opsi (layar kecil) & Popover ─────────────────────────────────── */
+.quizMoreBtn {
+  margin-left: auto !important;
+  border: 1px solid var(--border) !important;
+  background: var(--card) !important;
+}
+.quizMoreBtn.open,
+.quizMoreBtn.hasActive {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
 .quizMorePopover {
   position: absolute;
   top: calc(100% + 4px);
   right: max(12px, env(safe-area-inset-right));
   z-index: 80;
-  width: min(268px, calc(100vw - 24px));
+  width: min(264px, calc(100vw - 24px));
   background: var(--card);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
@@ -87,45 +248,60 @@ h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !
 }
 .quizMoreItem:hover { background: var(--card-soft); border-color: var(--border-light); }
 .quizMoreItem.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.quizMoreItem.isBreak { background: color-mix(in srgb, var(--correct, #23997a) 15%, transparent); border-color: var(--correct, #23997a); color: var(--correct, #23997a); }
 .quizMoreItem.danger { color: var(--wrong); }
 .quizMoreItem.danger.armed { background: rgba(229, 66, 58, 0.16); border-color: var(--wrong-strong); font-weight: 800; }
 .quizMoreItemIcon { display: inline-flex; color: var(--muted); flex-shrink: 0; }
+.quizMoreItemIcon svg { width: 18px; height: 18px; }
 .quizMoreItem.active .quizMoreItemIcon { color: var(--accent); }
+.quizMoreItem.isBreak .quizMoreItemIcon { color: var(--correct, #23997a); }
 .quizMoreItem.danger .quizMoreItemIcon { color: var(--wrong); }
 .quizMoreItemText { flex: 1; min-width: 0; }
 .quizMoreState { font-size: 0.72rem; font-weight: 700; color: var(--muted); padding: 2px 7px; border-radius: 999px; background: var(--card-soft); border: 1px solid var(--border-light); }
 .quizMoreItem.active .quizMoreState { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #1b1200); }
+.quizMoreItem.isBreak .quizMoreState { background: var(--correct, #23997a); border-color: var(--correct, #23997a); color: #fff; }
 .quizMoreSep { height: 1px; background: var(--border-light); margin: 4px 6px; }
-body.p5 .quizMoreBtn, body.p5 .quizMorePopover { border-radius: 0; border: 2px solid #fff; background: #0a0a0d; box-shadow: 4px 4px 0 #ff0022; }
-body.p5 .quizMoreItem { border-radius: 0; }
-body.p5 .quizMoreItem.active { background: #ff0022; color: #fff; border-color: #fff; }
-body.p5 .quizMoreItem.active .quizMoreItemIcon { color: #fff; }
-body.darkv2 .quizMorePopover, body.lightv2 .quizMorePopover { box-shadow: none; border-width: 1px; }
-@media (max-width: 959px) {
-  .modeBarDesktopTool, .modeBar #hideHeaderBtn { display: none !important; }
-  .pillBtn { padding: 0 11px !important; font-size: 0.8rem !important; }
+
+/* Tema khusus */
+body.p5 .hBarCluster,
+body.p5 .collapsedToggleWrap,
+body.p5 .quizMoreBtn,
+body.p5 .quizMorePopover {
+  border-radius: 0 !important;
+  border: 2px solid #fff !important;
+  background: #0a0a0d !important;
+  box-shadow: 4px 4px 0 #ff0022 !important;
 }
-@media (max-width: 480px) {
-  .modeBarInner { gap: 5px !important; }
-  .pillBtn { height: 36px !important; padding: 0 11px !important; font-size: 0.78rem !important; }
-  .hideToggleBtn, .muteBtn, .kbdHelpBtn, .quizMoreBtn { height: 36px !important; }
-  .hideToggleBtn, .muteBtn, .kbdHelpBtn { width: 36px !important; min-width: 36px !important; }
+body.p5 .hBarBtn,
+body.p5 .collapsedFocusPill,
+body.p5 .collapsedTrackerPill,
+body.p5 .quizMoreItem { border-radius: 0 !important; }
+body.p5 .hBarBtn.active,
+body.p5 .quizMoreItem.active { background: #ff0022 !important; color: #fff !important; border-color: #fff !important; }
+body.p5 .hBarBtn.isExam.active { background: #1cfeff !important; color: #0a0a0d !important; border-color: #fff !important; }
+body.p5 .quizMoreItem.active .quizMoreItemIcon { color: #fff !important; }
+body.darkv2 .hBarCluster,
+body.lightv2 .hBarCluster,
+body.darkv2 .collapsedToggleWrap,
+body.lightv2 .collapsedToggleWrap,
+body.darkv2 .quizMorePopover,
+body.lightv2 .quizMorePopover { box-shadow: none !important; border-width: 1px !important; }
+
+/* Breakpoint responsif */
+@media (max-width: 959px) {
+  .modeBarDesktopTool { display: none !important; }
 }
 @media (min-width: 960px) {
   .headerInner, .modeBarInner { max-width: 1120px; margin-inline: auto; }
-  .modeSegGroup { flex: 0 0 auto; }
+  .modeBarInner { justify-content: center !important; }
   .quizMoreBtn, .quizMorePopover { display: none !important; }
-  .modeBarInner { overflow-x: visible !important; padding-right: 12px !important; }
-  .pkgSwitchBtn, .shuffleBtn, .resetBtn { width: auto !important; padding: 0 11px !important; gap: 6px; }
-  .pkgSwitchBtn .lbl, .shuffleBtn .lbl, .resetBtn .lbl { display: inline !important; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
-  #pomoLabel { font-variant-numeric: tabular-nums; }
+  .pkgSwitchBtn { width: auto !important; padding: 0 11px !important; gap: 6px; }
+  .pkgSwitchBtn .lbl { display: inline !important; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 }
-.shuffleBtn svg, .resetBtn svg { width: 1.05rem !important; height: 1.05rem !important; }
-.shuffleBtn:not(.active) { opacity: 0.5 !important; }
+
 body.p5 h1.pkgTitleActive, body.doksli h1.pkgTitleActive { letter-spacing: 0.02em !important; }
 /* Tracker tidak terpotong di tema manapun (angka kedua selalu tampil) */
 .tracker, .tracker .count, .tracker .sub { overflow: visible !important; width: auto !important; max-width: none !important; }
 .tracker .sub { white-space: nowrap !important; }
 /* Angka benar/salah tetap terbaca di header merah (Doksli) dan pink (SxF): chip putih kecil */
 body.sxf .tracker .sub, body.doksli .tracker .sub { background: #fff; padding: 1px 6px; border-radius: 999px; }
-.pkgSwitchBtn { margin-left: 4px !important; }

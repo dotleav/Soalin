@@ -11,7 +11,7 @@ const THEME_OPTIONS = [
   { value: "darkv2", group: "focus", desc: "Minim distraksi", icon: svgIcon("bulb"), label: "Gelap v2" },
   { value: "light", group: "focus", desc: "Standar terang", icon: svgIcon("sun"), label: "Terang" },
   { value: "dark", group: "focus", desc: "Standar gelap", icon: svgIcon("moon"), label: "Gelap" },
-  { value: "p5", group: "character", desc: "Asimetris & catchy", icon: '<img src="./favicon.ico" alt="" style="width:16px;height:16px;vertical-align:middle;image-rendering:pixelated;">', label: "Persona 5" },
+  { value: "p5", group: "character", desc: "Asimetris & catchy", icon: '<img src="./images/theme/p5/p5-icon.svg" alt="" style="width:18px;height:18px;vertical-align:middle;object-fit:contain;">', label: "Persona 5" },
   { value: "sxf", group: "character", desc: "Imut & hangat", icon: '<img src="./images/theme/sxf/notif-anya.png" alt="" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;">', label: "Spy x Family" },
   { value: "doksli", group: "sticker", desc: "Random meme", icon: '<img src="./images/theme/doksli/01.jpg" alt="" loading="lazy" style="width:18px;height:18px;vertical-align:middle;border-radius:4px;object-fit:cover;">', label: "Doksli" },
   { value: "koceng", group: "sticker", desc: "Random kucing", icon: '<img src="./images/theme/koceng/k001.webp" alt="" loading="lazy" style="width:18px;height:18px;vertical-align:middle;border-radius:50%;object-fit:cover;">', label: "Koceng" },
@@ -188,7 +188,7 @@ function renderCustomCard() {
       </div>`
     : `<div class="customHead">
         <span class="catName">Custom Quiz (${customQuizzes.length})</span>
-        <span class="catMeta">${customQuizzes.length > 1 ? "tekan lama untuk pilih banyak" : "-"}</span>
+        <span class="catMeta">${customQuizzes.length > 1 ? "tekan lama buat select lebih" : "-"}</span>
       </div>`;
   return `
     <div class="categoryGroup">
@@ -199,7 +199,7 @@ function renderCustomCard() {
         <input type="file" id="customInput" accept=".docx,.pdf,.csv,.zip" multiple hidden>
         <label class="dropZone" for="customInput">
           <span class="dropIcon">${svgIcon("document")}</span>
-          <span class="dropTitle">Tambah kuis custom disini</span>
+          <span class="dropTitle">Tambah kuis custom</span>
           <span class="dropSub">Drag &amp; drop</span>
           <span class="dropFormats"><code>.docx</code><code>.pdf</code><code>.csv</code><code>.zip</code></span>
           <span class="dropGuide">Masukan soal.docx yang <strong>sudah</strong> sesuai template</span>
@@ -207,7 +207,7 @@ function renderCustomCard() {
         ${renderAiDropZone()}
       </div>
       ${renderUploadPanel()}
-      <a class="templateLink" href="https://drive.google.com/drive/folders/1WSxodjrD3jGzQKj0DBROVTUo7I5iBAun?usp=sharing" target="_blank" rel="noopener">Download template disini</a>
+      <a class="templateLink" href="https://drive.google.com/drive/folders/1WSxodjrD3jGzQKj0DBROVTUo7I5iBAun?usp=sharing" target="_blank" rel="noopener">Download template</a>
       ${dropMsg ? `<div class="dropMsg">${markedMsgHtml(dropMsg)}</div>` : ""}
     </div>`;
 }

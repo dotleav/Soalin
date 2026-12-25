@@ -50,6 +50,23 @@ const ICON_PATHS = {
   "arrow-up": '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
   "arrow-down": '<path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/>',
   dev: '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/>',
+  // Ikon header seragam kustom (grid 24×24, stroke 1.75)
+  "hdr-menu": '<path d="M4.5 7h15"/><path d="M4.5 12h10.5"/><path d="M4.5 17h15"/>',
+  "hdr-hide": '<path d="M5 6h14"/><path d="M8 14.25l4-4 4 4"/><path d="M9.5 18.5l2.5-2.5 2.5 2.5"/>',
+  "hdr-show": '<path d="M5 6h14"/><path d="M8 10.75l4 4 4-4"/><path d="M9.5 15.75l2.5 2.5 2.5-2.5"/>',
+  "hdr-kbd": '<rect x="3" y="6" width="18" height="12" rx="2.75"/><path d="M6.75 10h.5M10.25 10h.5M13.75 10h.5M17.25 10h.5"/><path d="M6.75 14h.5M17.25 14h.5"/><path d="M9.75 14h4.5"/>',
+  "hdr-latihan": '<rect x="4" y="4.5" width="16" height="15" rx="3"/><path d="M8.5 12.2l2.3 2.3 4.8-5"/>',
+  "hdr-ujian": '<path d="M9 4.5h6"/><rect x="5" y="6" width="14" height="14" rx="2.5"/><path d="M8.5 11h7"/><path d="M8.5 14.5h3.5"/><circle cx="15.25" cy="15.25" r="2.25"/>',
+  "hdr-fokus": '<path d="M9.5 3.5h5"/><path d="M12 3.5v2.2"/><circle cx="12" cy="13.5" r="7.25"/><path d="M12 9.5v4l2.75 1.75"/>',
+  "hdr-fokus-active": '<path d="M9.5 3.5h5"/><path d="M12 3.5v2.2"/><circle cx="12" cy="13.5" r="7.25" stroke-opacity="0.32"/><path d="M12 6.25a7.25 7.25 0 0 1 6.8 9.75"/><path d="M12 9.5v4l2.75 1.75"/>',
+  "hdr-fokus-break": '<path d="M5 10.5h11v4.2a4.8 4.8 0 0 1-4.8 4.8H9.8A4.8 4.8 0 0 1 5 14.7v-4.2z"/><path d="M16 11.5h1.8a2.2 2.2 0 0 1 0 4.4H16"/><path d="M8.5 5.2v2M12.2 4.6v2.6"/>',
+  "hdr-tone-on": '<path d="M4.5 9.5h3.2l4.3-3.6v12.2l-4.3-3.6H4.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path d="M15.4 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.3 6.8a7.4 7.4 0 0 1 0 10.4"/>',
+  "hdr-tone-off": '<path d="M4.5 9.5h3.2l4.3-3.6v12.2l-4.3-3.6H4.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path d="M15.5 9.5l5 5"/><path d="M20.5 9.5l-5 5"/>',
+  "hdr-shuffle-q": '<rect x="4" y="4.5" width="7" height="5.5" rx="1.5"/><rect x="4" y="14" width="7" height="5.5" rx="1.5"/><path d="M16.5 6.5v11"/><path d="M14.2 8.8l2.3-2.3 2.3 2.3"/><path d="M14.2 15.2l2.3 2.3 2.3-2.3"/>',
+  "hdr-shuffle-opt": '<circle cx="5.2" cy="7.2" r="1.25"/><path d="M8.5 7.2h5.2"/><circle cx="5.2" cy="12" r="1.25"/><path d="M8.5 12h4"/><circle cx="5.2" cy="16.8" r="1.25"/><path d="M8.5 16.8h5.2"/><path d="M15.2 9.2c1.4 0 1.8 5.6 3.5 5.6h1.3"/><path d="M15.2 14.8c1.4 0 1.8-5.6 3.5-5.6h1.3"/>',
+  "hdr-reset": '<path d="M5.2 9.5A7.5 7.5 0 1 1 6.4 16.8"/><path d="M4.5 5.4v4.4h4.4"/><circle cx="12.2" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
+  "hdr-reset-armed": '<path d="M12 4.2L20.5 19H3.5L12 4.2z"/><path d="M12 10v4"/><circle cx="12" cy="16.6" r="0.9" fill="currentColor" stroke="none"/>',
+  "hdr-opsi": '<path d="M4.5 8h4.2M13.3 8h6.2"/><rect x="8.7" y="5.75" width="4.6" height="4.5" rx="1.6"/><path d="M4.5 16h6.2M15.3 16h4.2"/><rect x="10.7" y="13.75" width="4.6" height="4.5" rx="1.6"/>',
 };
 function svgIcon(name) {
   const d = ICON_PATHS[name];

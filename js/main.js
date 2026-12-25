@@ -188,6 +188,8 @@ function attachHandlers() {
       } else if (targetId === "pomoResetBtn" && typeof pomoReset === "function") {
         pomoReset();
         render();
+      } else if (targetId === "muteBtn" && typeof toggleMute === "function") {
+        toggleMute();
       } else if (targetId === "hideHeaderBtn") {
         headerHidden = !headerHidden;
         render();
@@ -207,11 +209,14 @@ function attachHandlers() {
       if (!quizMoreResetBtn.classList.contains("armed")) {
         quizMoreResetBtn.classList.add("armed");
         const txt = quizMoreResetBtn.querySelector(".quizMoreItemText");
+        const ico = quizMoreResetBtn.querySelector(".quizMoreItemIcon");
         if (txt) txt.textContent = "Yakin reset progres?";
+        if (ico) ico.innerHTML = svgIcon("hdr-reset-armed");
         clearTimeout(moreResetArmTimer);
         moreResetArmTimer = setTimeout(() => {
           quizMoreResetBtn.classList.remove("armed");
-          if (txt) txt.textContent = "Reset progres";
+          if (txt) txt.textContent = "Reset Progress";
+          if (ico) ico.innerHTML = svgIcon("hdr-reset");
         }, 3000);
         return;
       }
@@ -235,13 +240,15 @@ function attachHandlers() {
     resetBtn.addEventListener("click", () => {
       if (!resetBtn.classList.contains("armed")) {
         resetBtn.classList.add("armed");
-        resetBtn.innerHTML = `${svgIcon("warning")} <span>Yakin?</span>`;
+        resetBtn.innerHTML = svgIcon("hdr-reset-armed");
+        resetBtn.setAttribute("data-tip", "Yakin? Klik lagi");
         resetBtn.setAttribute("aria-label", "Konfirmasi reset");
         clearTimeout(resetArmTimer);
         resetArmTimer = setTimeout(() => {
           resetBtn.classList.remove("armed");
-          resetBtn.innerHTML = `${svgIcon("reset")} <span class="lbl">Reset</span>`;
-          resetBtn.setAttribute("aria-label", "Reset");
+          resetBtn.innerHTML = svgIcon("hdr-reset");
+          resetBtn.setAttribute("data-tip", "Reset Progress");
+          resetBtn.setAttribute("aria-label", "Reset Progress");
         }, 3000);
         return;
       }
@@ -261,6 +268,11 @@ function attachHandlers() {
   if (pomoBtn && typeof pomoToggle === "function") {
     pomoBtn.addEventListener("click", () => pomoToggle());
     pomoBtn.addEventListener("contextmenu", (e) => { e.preventDefault(); pomoReset(); });
+  }
+  const pomoFloatBtn = document.getElementById("pomoFloatBtn");
+  if (pomoFloatBtn && typeof pomoToggle === "function") {
+    pomoFloatBtn.addEventListener("click", () => pomoToggle());
+    pomoFloatBtn.addEventListener("contextmenu", (e) => { e.preventDefault(); pomoReset(); });
   }
   const pomoResetBtn = document.getElementById("pomoResetBtn");
   if (pomoResetBtn && typeof pomoReset === "function") {

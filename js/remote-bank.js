@@ -4,7 +4,7 @@
 const BANK_PROXY_BASE = "https://soalin.whyutakethisusername.workers.dev/bank/";
 const BANK_DIRECT_BASE = "https://raw.githubusercontent.com/dotleav/soalin-bank/main/";
 let activeBankBase = BANK_PROXY_BASE;
-const BANK_TIMEOUT_MS = 8000;
+const BANK_TIMEOUT_MS = 15000;
 const _bankMemPkgs = new Map();
 let _bankMemIndex = null;
 let _bankBgIndexPromise = null;
@@ -156,7 +156,10 @@ async function fetchBankIndexNetwork() {
         idb("readwrite", (s) => s.put({ data, at: Date.now() }, "bank:index")).catch(() => {});
         return data;
       }
-    } catch { /* coba sumber berikutnya */ }
+      console.warn("[bank] index.json tidak valid dari", base, data);
+    } catch (err) {
+      console.warn("[bank] gagal load dari", base, err && err.message ? err.message : err);
+    }
   }
   return null;
 }

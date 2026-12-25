@@ -886,9 +886,14 @@ function pomoFmt(sec) {
 function pomoUpdateDom() {
   const lbl = document.getElementById("pomoLabel");
   const btn = document.getElementById("pomoBtn");
-  const phaseTxt = pomoPhase === "break" ? "Istirahat" : "Fokus";
+  const floatBtn = document.getElementById("pomoFloatBtn");
+  const floatTime = document.getElementById("pomoFloatTime");
+  const isBreak = pomoPhase === "break";
+  const phaseTxt = isBreak ? "Istirahat" : "Fokus";
   const timeTxt = pomoFmt(pomoLeftSec);
-  const started = pomoActive || pomoLeftSec !== (pomoPhase === "break" ? 300 : 1500);
+  const started = pomoActive || pomoLeftSec !== (isBreak ? 300 : 1500);
+  const tipTxt = `${phaseTxt} (${timeTxt})${pomoActive ? " · klik jeda" : " · klik mulai"}`;
+  const iconName = isBreak ? "hdr-fokus-break" : (pomoActive ? "hdr-fokus-active" : "hdr-fokus");
   if (lbl) {
     const pEl = lbl.querySelector ? lbl.querySelector(".pomoPhase") : null;
     const tEl = lbl.querySelector ? lbl.querySelector(".pomoTime") : null;
@@ -896,10 +901,28 @@ function pomoUpdateDom() {
     else lbl.textContent = `${phaseTxt} ${timeTxt}`;
   }
   if (btn) {
-    btn.classList.toggle("active", pomoActive);
+    btn.classList.toggle("active", pomoActive && !isBreak);
+    btn.classList.toggle("isBreak", pomoActive && isBreak);
+    btn.classList.toggle("hasDot", pomoActive);
     btn.classList.toggle("pomoStarted", started);
-    btn.dataset.phase = pomoPhase === "break" ? "break" : "focus";
+    btn.dataset.phase = isBreak ? "break" : "focus";
+    btn.setAttribute("data-tip", tipTxt);
+    btn.setAttribute("aria-label", tipTxt);
+    if (typeof svgIcon === "function") {
+      btn.innerHTML = `${svgIcon(iconName)}<span class="hBarDot" aria-hidden="true"></span>`;
+    }
   }
+  if (floatBtn) {
+    floatBtn.classList.toggle("active", pomoActive && !isBreak);
+    floatBtn.classList.toggle("isBreak", pomoActive && isBreak);
+    floatBtn.setAttribute("data-tip", tipTxt);
+    floatBtn.setAttribute("aria-label", tipTxt);
+    const ico = floatBtn.querySelector(".ico");
+    if (ico && typeof svgIcon === "function") {
+      ico.outerHTML = svgIcon(iconName);
+    }
+  }
+  if (floatTime) floatTime.textContent = timeTxt;
 }
 function pomoStop() {
   pomoActive = false;

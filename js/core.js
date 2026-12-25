@@ -54,7 +54,11 @@ function escapeAttr(str) { return escapeHtml(str).replace(/"/g, "&quot;").replac
   try {
     const s = document.createElement("script");
     s.src = "./audio/manifest.js";
-    s.onload = () => answertoneBuildBuiltin(window.AUDIO_MANIFEST || {});
+    s.onload = () => {
+      if (typeof answertoneBuildBuiltin === "function") {
+        answertoneBuildBuiltin(window.AUDIO_MANIFEST || {});
+      }
+    };
     s.onerror = () => {
       console.warn("[audio] audio/manifest.js tidak ditemukan — suara bawaan tidak akan bunyi. Jalankan 'npm run audio-manifest'.");
     };

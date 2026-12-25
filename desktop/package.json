@@ -1,6 +1,6 @@
 {
   "name": "soalin-desktop",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "Soalin desktop app for Windows (Electron wrapper around the Soalin web bundle)",
   "author": "dotleav",
   "private": true,

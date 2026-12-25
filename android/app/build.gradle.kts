@@ -32,8 +32,8 @@ android {
         applicationId = "com.dotleav.soalin"
         minSdk = 24
         targetSdk = 34
-        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 8
-        versionName = (project.findProperty("versionName") as String?) ?: "1.5.3"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 9
+        versionName = (project.findProperty("versionName") as String?) ?: "1.5.4"
         val updateBaseUrl = (project.findProperty("updateBaseUrl") as String?) ?: ""
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
     }
