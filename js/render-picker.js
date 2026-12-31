@@ -40,8 +40,8 @@ function renderSettingsCard() {
   const optShuf = typeof optShuffleOn !== "undefined" && optShuffleOn;
   const dailyTgt = typeof getStudyStreak === "function" ? getStudyStreak().target : 20;
   const appVer = (() => {
-    try { return (window.SoalinNative && typeof window.SoalinNative.versionName === "function") ? window.SoalinNative.versionName() : "1.5.2"; }
-    catch { return "1.5.2"; }
+    try { return (window.SoalinNative && typeof window.SoalinNative.versionName === "function") ? window.SoalinNative.versionName() : "1.5.5"; }
+    catch { return "1.5.5"; }
   })();
   return `
     <div class="settingsCard" id="settingsCard">
@@ -262,8 +262,17 @@ function getPkgProgressInfo(p) {
     if (!parsed || !parsed.answersMap) return null;
     const ans = Object.values(parsed.answersMap).filter(v => v !== null && v !== undefined && v !== "").length;
     if (!ans || !p.count) return null;
+    let correct = typeof parsed.correctCount === "number" ? parsed.correctCount : 0;
+    if (typeof parsed.correctCount !== "number" && typeof activePackage !== "undefined" && activePackage && activePackage.id === p.id && Array.isArray(allQuestions) && allQuestions.length) {
+      correct = allQuestions.filter(q => {
+        if (!q || q.isBroken) return false;
+        const a = parsed.answersMap[q.id];
+        if (a === undefined || a === null || a === "") return false;
+        return q.isIsian ? (typeof isIsianAnswerCorrect !== "function" || isIsianAnswerCorrect(q)) : a === q.answer;
+      }).length;
+    }
     const pct = Math.min(100, Math.round((ans / p.count) * 100));
-    return { ans, total: p.count, pct };
+    return { ans, answered: ans, correct, total: p.count, pct };
   } catch { return null; }
 }
 

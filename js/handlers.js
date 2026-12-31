@@ -131,7 +131,7 @@ function handleAnswerIsian(qId, text) {
   biasaAnswersMap[qId] = trimmed;
   saveBiasa();
   if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
-  const q = tentamenQuestions[currentIdx];
+  const q = allQuestions.find((x) => x.id === qId) || null;
   const isOk = typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(q) : true;
   playSound(isOk);
   render();
@@ -284,7 +284,9 @@ function handleAnswerTentamenIsian(text) {
   if (!trimmed) return;
   tentamenAnswers[currentIdx] = trimmed;
   if (typeof recordStudyAnswer === "function") recordStudyAnswer(1);
-  playSound(true);
+  const q = tentamenQuestions[currentIdx];
+  const isOk = typeof isIsianAnswerCorrect === "function" ? isIsianAnswerCorrect(q) : true;
+  playSound(isOk);
   qPhase = "answered_manual";
   render();
 }

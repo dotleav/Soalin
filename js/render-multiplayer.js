@@ -257,6 +257,12 @@ function renderMpEnded() {
     const rematchBtn = missedHtml ? `<button class="mpPrimary" data-mp-act="rematch">${svgIcon("reset")} Rematch Soal Salah</button>` : "";
     return `<div class="sectionLabel">Papan skor</div>${rows || `<p class="mpSub">Belum ada pemain.</p>`}${missedHtml}${rematchBtn}`;
   }
+  if (mpRoom.meta?.fastMode) {
+    return `
+    <div class="sectionLabel">Selesai!</div>
+    <p class="mpBig mono">${mpMyScore()}/${mpRoom.meta.count}</p>
+    <p class="mpSub">Jawaban benar · skor akhir dengan bonus kecepatan ada di layar host.</p>`;
+  }
   return `
     <div class="sectionLabel">Selesai!</div>
     <p class="mpBig mono">${mpMyScore()}/${mpRoom.meta.count}</p>

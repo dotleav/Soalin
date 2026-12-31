@@ -41,8 +41,8 @@ body.darkv2, body.lightv2 {
 body.darkv2 { color-scheme: dark; }
 body.lightv2 { color-scheme: light; }
 body.darkv2 :is(button, input, select, textarea, .option, .packageItem, .categoryHeader, .settingsSwitch),
-body.lightv2 :is(button, input, select, textarea, .option, .packageItem, .categoryHeader, .settingsSwitch) { transition-property: background-color, border-color, color; transition-duration: 120ms; }
-body.darkv2 button:active:not(:disabled), body.lightv2 button:active:not(:disabled) { transform: scale(0.98); }
+body.lightv2 :is(button, input, select, textarea, .option, .packageItem, .categoryHeader, .settingsSwitch) { transition-property: transform, background-color, border-color, color, opacity; transition-duration: 160ms; transition-timing-function: var(--ease-out); }
+body.darkv2 button:active:not(:disabled), body.lightv2 button:active:not(:disabled) { transform: scale(0.95, 0.90); }
 
 /* Teks: satu keluarga, kapital tidak dipakai untuk label */
 body.darkv2 h1, body.darkv2 h2, body.darkv2 h3, body.darkv2 .title, body.darkv2 .pkgTitle,

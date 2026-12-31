@@ -15,9 +15,30 @@ function loadBiasa() {
 }
 function saveBiasa() {
   try {
+    let answeredCount = 0;
+    let correctCount = 0;
+    if (Array.isArray(allQuestions) && allQuestions.length) {
+      for (let i = 0; i < allQuestions.length; i++) {
+        const q = allQuestions[i];
+        if (!q || q.isBroken) continue;
+        const a = biasaAnswersMap[q.id];
+        if (a !== undefined && a !== null && a !== "") {
+          answeredCount++;
+          if (q.isIsian) {
+            if (typeof isIsianAnswerCorrect !== "function" || isIsianAnswerCorrect(q)) correctCount++;
+          } else if (a === q.answer) {
+            correctCount++;
+          }
+        }
+      }
+    } else {
+      answeredCount = Object.values(biasaAnswersMap).filter((v) => v !== null && v !== undefined && v !== "").length;
+    }
     localStorage.setItem(currentLsKey(), JSON.stringify({
       shuffleOn: biasaShuffleOn,
       answersMap: biasaAnswersMap,
+      answeredCount,
+      correctCount,
       typeFilter: biasaTypeFilter,
       statusFilter: biasaStatusFilter,
       bookmarks: biasaBookmarks,
@@ -44,6 +65,10 @@ let studioOpen = false; // S.Studio editor soal .docx
 let settingsOpen = false; // halaman Pengaturan penuh (bukan scroll shortcut)
 let busyLabel = ""; // indikator spinner global
 const OPEN_TABS_KEY = "soalin_open_tabs";
+const MENU_TAB_PREFIX = "menu:";
+function isMenuTabId(pkgId) {
+  return typeof pkgId === "string" && pkgId.startsWith(MENU_TAB_PREFIX);
+}
 function loadOpenTabs() {
   try {
     const raw = JSON.parse(localStorage.getItem(OPEN_TABS_KEY) || "[]");
@@ -51,15 +76,41 @@ function loadOpenTabs() {
   } catch { return []; }
 }
 let openTabs = loadOpenTabs();
+let activeMenuTabId = null;
 function saveOpenTabs() {
   try { localStorage.setItem(OPEN_TABS_KEY, JSON.stringify(openTabs)); } catch { /* noop */ }
 }
+function addMenuTab() {
+  const existing = openTabs.find((t) => t.isMenu || isMenuTabId(t.pkgId));
+  if (existing) {
+    activeMenuTabId = existing.pkgId;
+    return existing;
+  }
+  const id = MENU_TAB_PREFIX + Date.now().toString(36);
+  const entry = { pkgId: id, title: "Menu", count: 0, isMenu: true };
+  openTabs.push(entry);
+  if (openTabs.length > 8) openTabs = openTabs.slice(-8);
+  activeMenuTabId = id;
+  saveOpenTabs();
+  return entry;
+}
 function addOpenTab(pkg) {
   if (!pkg || !pkg.id) return;
-  const idx = openTabs.findIndex((t) => t.pkgId === pkg.id);
-  const entry = { pkgId: pkg.id, title: pkg.title || pkg.id, count: pkg.count || 0 };
-  if (idx >= 0) openTabs[idx] = { ...openTabs[idx], ...entry };
-  else openTabs.push(entry);
+  const entry = { pkgId: pkg.id, title: pkg.title || pkg.id, count: pkg.count || 0, isMenu: false };
+  const existingIdx = openTabs.findIndex((t) => t.pkgId === pkg.id);
+  const menuIdx = activeMenuTabId
+    ? openTabs.findIndex((t) => t.pkgId === activeMenuTabId)
+    : openTabs.findIndex((t) => t.isMenu || isMenuTabId(t.pkgId));
+
+  if (existingIdx >= 0) {
+    openTabs[existingIdx] = { ...openTabs[existingIdx], ...entry };
+    if (menuIdx >= 0 && menuIdx !== existingIdx) openTabs.splice(menuIdx, 1);
+  } else if (menuIdx >= 0) {
+    openTabs[menuIdx] = entry;
+  } else {
+    openTabs.push(entry);
+  }
+  activeMenuTabId = null;
   if (openTabs.length > 8) openTabs = openTabs.slice(-8);
   saveOpenTabs();
 }
@@ -70,7 +121,7 @@ function updateOpenTabMeta(pkgId, patch) {
   saveOpenTabs();
 }
 function findPackageById(pkgId) {
-  if (!pkgId) return null;
+  if (!pkgId || isMenuTabId(pkgId)) return null;
   if (isCustomId(pkgId)) {
     const rec = customRec(pkgId.slice(CUSTOM_PREFIX.length));
     return rec ? customPkg(rec) : null;
@@ -78,10 +129,35 @@ function findPackageById(pkgId) {
   return packageManifest.find((p) => p.id === pkgId) || null;
 }
 function closeOpenTab(pkgId) {
+  const closingMenu = activeMenuTabId === pkgId || isMenuTabId(pkgId);
   openTabs = openTabs.filter((t) => t.pkgId !== pkgId);
   saveOpenTabs();
+  if (closingMenu && activeMenuTabId === pkgId) {
+    activeMenuTabId = null;
+    const nextTab = openTabs[openTabs.length - 1];
+    if (nextTab && (nextTab.isMenu || isMenuTabId(nextTab.pkgId))) {
+      activeMenuTabId = nextTab.pkgId;
+      pickerOpen = true;
+    } else if (nextTab) {
+      const nextPkg = findPackageById(nextTab.pkgId);
+      if (nextPkg) {
+        pickerOpen = false;
+        selectPackage(nextPkg).then(() => render());
+      } else {
+        pickerOpen = true;
+      }
+    } else if (!activePackage || !allQuestions || !allQuestions.length) {
+      pickerOpen = true;
+    }
+    return;
+  }
   if (activePackage && activePackage.id === pkgId) {
     const nextTab = openTabs[openTabs.length - 1];
+    if (nextTab && (nextTab.isMenu || isMenuTabId(nextTab.pkgId))) {
+      activeMenuTabId = nextTab.pkgId;
+      pickerOpen = true;
+      return;
+    }
     const nextPkg = nextTab ? findPackageById(nextTab.pkgId) : null;
     if (nextPkg) {
       selectPackage(nextPkg).then(() => render());
@@ -107,7 +183,17 @@ let customSuppressClick = false; // klik sisa dari tekan tahan diabaikan
 
 // ── State ──────────────────────────────────────────────────────────────────
 let quizMode = "biasa"; // "biasa" | "tentamen"
+let headerCollapseState = 0; // 0 = header + tab tampil, 1 = header sembunyi (tab tampil), 2 = header + tab sembunyi
 let headerHidden = false;
+function setHeaderCollapse(nextState) {
+  headerCollapseState = Math.max(0, Math.min(2, Number(nextState) || 0));
+  headerHidden = headerCollapseState > 0;
+}
+function cycleHeaderCollapse() {
+  if (headerCollapseState === 0) setHeaderCollapse(1);
+  else if (headerCollapseState === 1) setHeaderCollapse(2);
+  else setHeaderCollapse(0);
+}
 
 // Mode Latihan (biasa) — dipersist ke localStorage
 let biasaLoaded = false;
@@ -798,7 +884,7 @@ async function startMixedCbt(pkgs, count = 50, timeLimitSec = 5400) {
   tentamenDifficulty = "cbt";
   cbtTimeLimitSec = Math.max(60, Number(timeLimitSec) || 5400);
   pickerOpen = false;
-  startTentamen();
+  handleStartTentamen();
 }
 
 // ── Statistik Lintas Paket ────────────────────────────────────────────────
@@ -821,12 +907,14 @@ function computeGlobalStats() {
       const pkg = byId.get(pid);
       const cat = (pkg && pkg.category) || "Lainnya";
       const pr = pkg ? getPkgProgressInfo(pkg) : null;
-      if (pr && pr.answered > 0) {
-        totalAnswered += pr.answered;
-        totalCorrect += pr.correct;
+      const answered = pr ? (typeof pr.answered === "number" ? pr.answered : (pr.ans || 0)) : 0;
+      const correct = pr ? (typeof pr.correct === "number" ? pr.correct : 0) : 0;
+      if (answered > 0) {
+        totalAnswered += answered;
+        totalCorrect += correct;
         const cur = byCategory.get(cat) || { cat, answered: 0, correct: 0 };
-        cur.answered += pr.answered;
-        cur.correct += pr.correct;
+        cur.answered += answered;
+        cur.correct += correct;
         byCategory.set(cat, cur);
       }
     } else if (k.startsWith("soalin_exam_history__")) {

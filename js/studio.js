@@ -614,19 +614,25 @@ function attachStudioHandlers() {
 
 // ── Multi-Tab Package Bar ──────────────────────────────────────────────────
 function renderPkgTabBar() {
+  if (typeof headerCollapseState === "number" && headerCollapseState === 2) return "";
   if (!Array.isArray(openTabs) || openTabs.length === 0) return "";
   const tabsHtml = openTabs.map((t) => {
-    const isActive = !pickerOpen && !studioOpen && activePackage && activePackage.id === t.pkgId;
+    const isMenu = !!(t.isMenu || (typeof isMenuTabId === "function" && isMenuTabId(t.pkgId)));
+    const isActive = isMenu
+      ? (pickerOpen && !studioOpen && !settingsOpen && activeMenuTabId === t.pkgId)
+      : (!pickerOpen && !studioOpen && !settingsOpen && !activeMenuTabId && activePackage && activePackage.id === t.pkgId);
+    const label = isMenu ? "Menu" : t.title;
     return `
-      <div class="pkgTab${isActive ? " active" : ""}" data-tab-switch="${escapeAttr(t.pkgId)}" title="${escapeAttr(t.title)}">
-        <span class="pkgTabTitle">${escapeHtml(t.title)}</span>
-        <button type="button" class="pkgTabClose" data-tab-close="${escapeAttr(t.pkgId)}" aria-label="Tutup tab">&times;</button>
+      <div class="pkgTab${isActive ? " active" : ""}${isMenu ? " isMenu" : ""}" role="tab" aria-selected="${isActive}" data-tab-switch="${escapeAttr(t.pkgId)}" title="${escapeAttr(label)}">
+        ${isMenu ? `<span class="pkgTabIco">${svgIcon("tab-menu")}</span>` : ""}
+        <span class="pkgTabTitle">${escapeHtml(label)}</span>
+        <button type="button" class="pkgTabClose" data-tab-close="${escapeAttr(t.pkgId)}" aria-label="Tutup tab">${svgIcon("close")}</button>
       </div>`;
   }).join("");
   return `
     <div class="pkgTabBar" role="tablist" aria-label="Tab paket terbuka">
       ${tabsHtml}
-      <button type="button" class="pkgTabAdd" id="pkgTabAddBtn" data-tip="Buka paket di tab baru" data-tip-pos="bottom" aria-label="Tambah tab">${svgIcon("plus")}</button>
+      <button type="button" class="pkgTabAdd" id="pkgTabAddBtn" data-tip="Tab Menu baru" data-tip-pos="bottom" aria-label="Tambah tab">${svgIcon("plus")}</button>
     </div>
   `;
 }
@@ -636,8 +642,17 @@ function attachPkgTabHandlers() {
     el.addEventListener("click", async (e) => {
       if (e.target.closest("[data-tab-close]")) return;
       const pkgId = el.dataset.tabSwitch;
+      if (typeof isMenuTabId === "function" && isMenuTabId(pkgId)) {
+        activeMenuTabId = pkgId;
+        studioOpen = false;
+        settingsOpen = false;
+        pickerOpen = true;
+        render();
+        return;
+      }
       const pkg = findPackageById(pkgId);
       if (!pkg) return;
+      activeMenuTabId = null;
       studioOpen = false;
       settingsOpen = false;
       pickerOpen = false;
@@ -657,6 +672,7 @@ function attachPkgTabHandlers() {
   });
   const addBtn = document.getElementById("pkgTabAddBtn");
   if (addBtn) addBtn.addEventListener("click", () => {
+    if (typeof addMenuTab === "function") addMenuTab();
     studioOpen = false;
     settingsOpen = false;
     pickerOpen = true;

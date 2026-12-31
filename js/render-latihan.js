@@ -1,5 +1,5 @@
 // ── Render: header + mode bar + filter bar ────────────────────────────────
-function renderHeaderZone() {
+function renderHeaderZone(tabBarHtml = "") {
   const quizzableAll = allQuestions.filter(q => !q.isBroken && !q.isIsian);
   const totalQ = quizzableAll.length; // soal rusak & soal isian tidak dihitung di tracker
   let trackerHtml = "";
@@ -40,12 +40,16 @@ function renderHeaderZone() {
   const toneOn = !isMuted;
   const toneTip = toneOn ? "Answertone (ON)" : "Answertone (OFF)";
   const hasActiveMoreOpt = pomoRunning || toneOn || (showFilterBar && (activeShuffle || optShufOn));
+  const cState = typeof headerCollapseState === "number" ? headerCollapseState : (headerHidden ? 1 : 0);
+  const floatHideIcon = cState === 1 ? "hdr-hide-tab" : "hdr-show";
+  const floatHideTip = cState === 1 ? "Sembunyikan tab" : "Tampilkan header & tab";
 
   const collapsedPill = miniTracker;
   return `
     <a href="#mainContent" class="skipLink">Langsung ke soal</a>
-    <div class="headerZone">
-      ${headerHidden ? "" : `
+    <div class="headerZone${cState === 2 ? " isAllHidden" : ""}">
+      ${tabBarHtml}
+      ${cState > 0 ? "" : `
       <div class="headerCollapse">
         <header>
           <div class="headerInner">
@@ -65,7 +69,7 @@ function renderHeaderZone() {
         <div class="modeBarInner" role="toolbar" aria-label="Header kuis">
           <div class="hBarCluster">
             <button type="button" class="hBarBtn tipLeft menuTriggerBtn" id="drawerOpenBtn" data-tip="Menu" data-tip-pos="bottom" aria-label="Menu">${svgIcon("hdr-menu")}</button>
-            <button type="button" class="hBarBtn hideToggleBtn" id="hideHeaderBtn" data-tip="Sembunyikan header" data-tip-pos="bottom" aria-label="Sembunyikan header">${svgIcon("hdr-hide")}</button>
+            <button type="button" class="hBarBtn hideToggleBtn" id="hideHeaderBtn" data-tip="Klik: sembunyikan header · Tahan: sembunyikan semua" data-tip-pos="bottom" aria-label="Sembunyikan header (tahan untuk sembunyikan header dan tab)">${svgIcon("hdr-hide")}</button>
             <button type="button" class="hBarBtn kbdHelpBtn" id="kbdHelpBtn" data-tip="Pintasan Keyboard (?)" data-tip-pos="bottom" aria-label="Pintasan Keyboard">${svgIcon("hdr-kbd")}</button>
             <span class="hBarSep" aria-hidden="true"></span>
             <button type="button" class="hBarBtn pillBtn${quizMode === "biasa" ? " active" : ""}" data-mode="biasa" data-tip="Latihan" data-tip-pos="bottom" aria-label="Latihan" aria-pressed="${quizMode === "biasa"}">${svgIcon("hdr-latihan")}</button>
@@ -116,9 +120,9 @@ function renderHeaderZone() {
         </div>` : ""}
       </div>`}
 
-      ${headerHidden ? `
+      ${cState > 0 ? `
       <div class="collapsedToggleWrap">
-        <button type="button" class="hBarBtn tipLeft hideToggleBtn" id="hideHeaderBtn" data-tip="Tampilkan header" data-tip-pos="bottom" aria-label="Tampilkan header">${svgIcon("hdr-show")}</button>
+        <button type="button" class="hBarBtn tipLeft hideToggleBtn" id="hideHeaderBtn" data-tip="${floatHideTip}" data-tip-pos="bottom" aria-label="${floatHideTip}">${svgIcon(floatHideIcon)}</button>
         <button type="button" class="collapsedFocusPill${pomoRunning ? (pomoIsBreak ? " isBreak" : " active") : ""}" id="pomoFloatBtn" data-tip="${pomoTip}" data-tip-pos="bottom" aria-label="${pomoTip}">${svgIcon(pomoIcon)}<span class="mono" id="pomoFloatTime">${pomoTimeStr}</span></button>
         ${collapsedPill ? `<span class="collapsedTrackerPill mono" aria-label="Progres">${collapsedPill}</span>` : ""}
       </div>` : ""}

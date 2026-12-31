@@ -18,6 +18,7 @@ function attachBiasaFilterHandlers(root = app) {
 
 // ── Render utama ───────────────────────────────────────────────────────────
 function render() {
+  if (typeof soalinMotionBeforeRender === "function") soalinMotionBeforeRender();
   syncThemeClass();
 
   const tabBarHtml = typeof renderPkgTabBar === "function" ? renderPkgTabBar() : "";
@@ -28,6 +29,7 @@ function render() {
     app.innerHTML = renderMultiplayerScreen() + drawerHtml + busyHtml;
     attachMultiplayerHandlers();
     if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
+    if (typeof soalinMotionAfterRender === "function") soalinMotionAfterRender();
     return;
   }
 
@@ -36,6 +38,7 @@ function render() {
     attachStudioHandlers();
     if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
     if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
+    if (typeof soalinMotionAfterRender === "function") soalinMotionAfterRender();
     return;
   }
 
@@ -44,6 +47,7 @@ function render() {
     attachSettingsScreenHandlers();
     if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
     if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
+    if (typeof soalinMotionAfterRender === "function") soalinMotionAfterRender();
     return;
   }
 
@@ -53,17 +57,18 @@ function render() {
     if (typeof attachPkgTabHandlers === "function") attachPkgTabHandlers();
     if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
     if (theme === "p5") requestAnimationFrame(p5ApplyRansom);
+    if (typeof soalinMotionAfterRender === "function") soalinMotionAfterRender();
     return;
   }
 
-  let html = tabBarHtml + renderHeaderZone();
+  let html = renderHeaderZone(tabBarHtml);
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     html += `<div class="offlineBar">Offline — kuis tersimpan tetap bisa dipakai</div>`;
   }
   html += `<main class="wrap" id="mainContent" tabindex="-1">`;
 
   if (quizMode === "biasa") {
-    html += biasaLoaded ? renderBiasaMode() : `<div class="empty"><span class="soalinSpinner lg"></span><br>Memuat soal\u2026</div>`;
+    html += biasaLoaded ? renderBiasaMode() : (typeof renderQuestionSkeletonHtml === "function" ? renderQuestionSkeletonHtml(3) : `<div class="empty"><span class="soalinSpinner lg"></span><br>Memuat soal\u2026</div>`);
   } else {
     if (tentamenState === "setup") html += renderTentamenSetup();
     else if (tentamenState === "running") html += (cbtActive() ? renderCbtRunning() : renderTentamenRunning());
@@ -87,6 +92,7 @@ function render() {
   if (typeof attachDrawerHandlers === "function") attachDrawerHandlers();
   fitPkgTitle();
   if (theme === "p5") requestAnimationFrame(p5ApplyRansom);
+  if (typeof soalinMotionAfterRender === "function") soalinMotionAfterRender();
 }
 
 // ── Pasang semua event listener setelah tiap render ───────────────────────
@@ -164,7 +170,41 @@ function attachHandlers() {
   const drawerOpenBtn = document.getElementById("drawerOpenBtn");
   if (drawerOpenBtn) drawerOpenBtn.addEventListener("click", () => { drawerOpen = true; render(); });
   const hideBtn = document.getElementById("hideHeaderBtn");
-  if (hideBtn) hideBtn.addEventListener("click", () => { quizMoreOpen = false; headerHidden = !headerHidden; render(); });
+  if (hideBtn) {
+    let hideHoldTimer = null;
+    let hideWasHeld = false;
+    const clearHideHold = () => {
+      clearTimeout(hideHoldTimer);
+      hideHoldTimer = null;
+      hideBtn.classList.remove("isHolding");
+    };
+    hideBtn.addEventListener("pointerdown", () => {
+      hideWasHeld = false;
+      if (headerCollapseState !== 0) return;
+      hideBtn.classList.add("isHolding");
+      hideHoldTimer = setTimeout(() => {
+        hideWasHeld = true;
+        clearHideHold();
+        quizMoreOpen = false;
+        setHeaderCollapse(2);
+        render();
+      }, 450);
+    });
+    hideBtn.addEventListener("pointerup", clearHideHold);
+    hideBtn.addEventListener("pointerleave", clearHideHold);
+    hideBtn.addEventListener("pointercancel", clearHideHold);
+    hideBtn.addEventListener("contextmenu", (e) => { if (headerCollapseState === 0) e.preventDefault(); });
+    hideBtn.addEventListener("click", (e) => {
+      if (hideWasHeld) {
+        hideWasHeld = false;
+        e.preventDefault();
+        return;
+      }
+      quizMoreOpen = false;
+      cycleHeaderCollapse();
+      render();
+    });
+  }
 
   const quizMoreBtn = document.getElementById("quizMoreBtn");
   if (quizMoreBtn) quizMoreBtn.addEventListener("click", (e) => {
@@ -191,7 +231,7 @@ function attachHandlers() {
       } else if (targetId === "muteBtn" && typeof toggleMute === "function") {
         toggleMute();
       } else if (targetId === "hideHeaderBtn") {
-        headerHidden = !headerHidden;
+        cycleHeaderCollapse();
         render();
       } else if (targetId === "kbdHelpBtn") {
         render();

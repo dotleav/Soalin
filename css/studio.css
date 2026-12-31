@@ -255,27 +255,32 @@
   justify-content: space-between;
 }
 
-/* Multi-Tab Package Bar */
+/* Multi-Tab Package Bar — ergonomis, menempel dengan header */
 .pkgTabBar {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: color-mix(in srgb, var(--bg, #150f2b) 92%, var(--card, #1e1836));
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bg, #150f2b) 90%, var(--card, #1e1836));
   border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   overflow-x: auto;
   scrollbar-width: none;
   position: sticky;
   top: 0;
   z-index: 95;
+  pointer-events: auto;
+}
+.headerZone > .pkgTabBar {
+  position: static;
 }
 .pkgTabBar::-webkit-scrollbar { display: none; }
-/* Keep sticky headerZone & collapsed toggle visible below sticky multi-tab bar */
-.pkgTabBar ~ .headerZone {
-  top: 43px;
-}
 .headerZone:has(.collapsedToggleWrap) {
   pointer-events: none;
+}
+.headerZone.isAllHidden {
+  background: transparent !important;
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
 }
 .collapsedToggleWrap {
   pointer-events: auto;
@@ -291,29 +296,50 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 210px;
-  height: 30px;
-  padding: 0 6px 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-  background: color-mix(in srgb, var(--card, #1e1836) 72%, transparent);
+  min-width: 92px;
+  max-width: 215px;
+  height: 36px;
+  padding: 0 6px 0 11px;
+  border-radius: 10px 10px 0 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
   color: var(--muted, #b3b8cb);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   flex: none;
+  position: relative;
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .pkgTab:hover {
   color: var(--text, #fff);
-  border-color: color-mix(in srgb, var(--accent, #7c5cff) 40%, transparent);
+  background: color-mix(in srgb, var(--card, #1e1836) 60%, transparent);
 }
 .pkgTab.active {
-  background: color-mix(in srgb, var(--accent, #7c5cff) 20%, var(--card, #1e1836));
-  border-color: var(--accent, #7c5cff);
+  background: var(--card, #1e1836);
+  border-color: var(--border, rgba(255, 255, 255, 0.14));
   color: var(--text, #fff);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+.pkgTab.isMenu {
+  font-style: italic;
+}
+.pkgTabIco {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent, #7c5cff);
+  flex: none;
+}
+.pkgTabIco svg {
+  width: 15px;
+  height: 15px;
 }
 .pkgTabTitle {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -322,16 +348,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   border: none;
   background: transparent;
   color: inherit;
-  opacity: 0.7;
+  opacity: 0.65;
   cursor: pointer;
   padding: 0;
-  font-size: 12px;
+  flex: none;
+  transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+.pkgTabClose svg {
+  width: 14px;
+  height: 14px;
 }
 .pkgTabClose:hover {
   opacity: 1;
@@ -342,20 +373,42 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 2px;
+  margin-left: 2px;
   border-radius: 9px;
-  border: 1px dashed var(--border, rgba(255, 255, 255, 0.2));
+  border: 1px solid transparent;
   background: transparent;
   color: var(--muted, #9aa0b4);
   cursor: pointer;
   flex: none;
-  font-size: 15px;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.pkgTabAdd svg {
+  width: 16px;
+  height: 16px;
 }
 .pkgTabAdd:hover {
   color: var(--text, #fff);
-  border-color: var(--accent, #7c5cff);
-  background: color-mix(in srgb, var(--accent, #7c5cff) 12%, transparent);
+  border-color: var(--border, rgba(255, 255, 255, 0.16));
+  background: color-mix(in srgb, var(--card, #1e1836) 80%, transparent);
+}
+@media (max-width: 640px) {
+  .pkgTab {
+    height: 38px;
+    min-width: 82px;
+    max-width: 168px;
+    padding: 0 5px 0 10px;
+  }
+  .pkgTabClose {
+    width: 24px;
+    height: 24px;
+  }
+  .pkgTabAdd {
+    width: 34px;
+    height: 34px;
+  }
 }
 
 /* Picker compact header row */
