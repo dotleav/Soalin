@@ -173,8 +173,6 @@ function renderCustomCard() {
           <div class="customActionDrawer">
             <button type="button" class="customActBtn" data-studio-open="${escapeAttr(rec.id)}" data-tip="Edit soal di S.Studio">${svgIcon("pen")} S.Studio</button>
             <button type="button" class="customActBtn" data-tag-custom="${escapeAttr(rec.id)}">${svgIcon("folder")} ${rec.tag ? "Ubah Tag" : "Tambah Tag"}</button>
-            <button type="button" class="customActBtn" data-dl-csv="${escapeAttr(rec.id)}">${AI_DL_ICON} CSV</button>
-            <button type="button" class="customActBtn" data-dl-quiz="${escapeAttr(rec.id)}">${AI_DL_ICON} .docx</button>
             <button type="button" class="customActBtn" data-dl-soalin="${escapeAttr(rec.id)}">${AI_DL_ICON} .soalin</button>
             <button type="button" class="customActBtn danger" data-del-custom="${escapeAttr(rec.id)}">${svgIcon("trash")} Hapus</button>
           </div>` : ""}
@@ -767,9 +765,6 @@ function attachPickerHandlers() {
   if (tagModalInput) tagModalInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") submitTagModal();
     else if (e.key === "Escape") closeTagModal();
-  });
-  app.querySelectorAll("[data-dl-csv]").forEach((btn) => {
-    btn.addEventListener("click", () => downloadQuizCsvById(btn.dataset.dlCsv));
   });
 
   const pickerSettingsJump = document.getElementById("pickerSettingsJump");

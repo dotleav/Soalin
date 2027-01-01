@@ -28,7 +28,7 @@ function loadSoalinFileModule() {
   return ctx;
 }
 
-test(".soalin round-trips questions, metadata, and images", async () => {
+test(".soalin round-trips questions, metadata, and images without password", async () => {
   const m = loadSoalinFileModule();
   const imgBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
   const rec = {
@@ -53,8 +53,9 @@ test(".soalin round-trips questions, metadata, and images", async () => {
   const blob1 = await m.encodeSoalinFile(rec);
   const bytes1 = new Uint8Array(await blob1.arrayBuffer());
   assert.equal(m.isSoalinBuffer(bytes1), true);
-  // Magic is "SOALIN\x01\x00" — not ZIP ("PK"), not PDF ("%PDF"), not JSON ("{")
+  assert.equal(m.isSoalinPasswordProtected(bytes1), false);
   assert.equal(String.fromCharCode(...bytes1.subarray(0, 6)), "SOALIN");
+  assert.equal(bytes1[6], 0x02);
 
   // Fresh random IV means re-encoding gives different ciphertext
   const blob2 = await m.encodeSoalinFile(rec);
@@ -73,6 +74,37 @@ test(".soalin round-trips questions, metadata, and images", async () => {
   assert.equal(decoded.blobs[0].type, "image/png");
   const outImg = new Uint8Array(await decoded.blobs[0].arrayBuffer());
   assert.deepEqual(outImg, imgBytes);
+});
+
+test(".soalin password-protected round-trip and wrong password rejection", async () => {
+  const m = loadSoalinFileModule();
+  const rec = {
+    title: "Bank Ujian Rahasia",
+    tag: "Rahasia",
+    questions: [
+      { id: "Q1", question: "Contoh soal fiksi", options: { A: "1", B: "2", C: "3", D: "4", E: "5" }, answer: "B" },
+    ],
+    blobs: [],
+  };
+
+  const blob = await m.encodeSoalinFile(rec, { password: "kunci-rahasia-123" });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  assert.equal(m.isSoalinBuffer(bytes), true);
+  assert.equal(m.isSoalinPasswordProtected(bytes), true);
+
+  await assert.rejects(
+    () => m.decodeSoalinFile(bytes),
+    (err) => err.code === "SOALIN_PASSWORD_REQUIRED"
+  );
+  await assert.rejects(
+    () => m.decodeSoalinFile(bytes, { password: "salah" }),
+    (err) => err.code === "SOALIN_WRONG_PASSWORD"
+  );
+
+  const decoded = await m.decodeSoalinFile(bytes, { password: "kunci-rahasia-123" });
+  assert.equal(decoded.title, "Bank Ujian Rahasia");
+  assert.equal(decoded.questions.length, 1);
+  assert.equal(decoded.questions[0].answer, "B");
 });
 
 test(".soalin rejects non-soalin and tampered files", async () => {

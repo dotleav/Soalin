@@ -178,7 +178,7 @@ async function saveStudioQuiz() {
 }
 
 async function studioHandleDropFiles(fileList) {
-  const files = [...fileList].filter((f) => /\.(docx|pdf|csv|zip)$/i.test(f.name));
+  const files = [...fileList].filter((f) => /\.(docx|pdf|csv|zip|soalin)$/i.test(f.name));
   if (!files.length) return;
   busyLabel = `Mengonversi ${files[0].name}…`;
   render();
@@ -206,7 +206,7 @@ function renderStudioList() {
       </div>
       <div class="studioListActions">
         <button type="button" class="studioIconBtn primary" data-studio-open="${escapeAttr(rec.id)}" data-tip="Edit di S.Studio" aria-label="Edit di S.Studio">${svgIcon("pen")} <span>Edit</span></button>
-        <button type="button" class="studioIconBtn" data-dl-quiz="${escapeAttr(rec.id)}" data-tip="Export .docx" aria-label="Export .docx">${svgIcon("download")}</button>
+        <button type="button" class="studioIconBtn" data-dl-soalin="${escapeAttr(rec.id)}" data-tip="Export .soalin" aria-label="Export .soalin">${svgIcon("download")}</button>
         <button type="button" class="studioIconBtn danger" data-studio-del="${escapeAttr(rec.id)}" data-tip="Hapus file" aria-label="Hapus file">${svgIcon("trash")}</button>
       </div>
     </div>
@@ -224,10 +224,10 @@ function renderStudioList() {
         <button type="button" class="studioIconBtn primary" id="studioNewQuizBtn" data-tip="Buat paket soal baru" data-tip-pos="bottom">${svgIcon("plus")} <span>Buat soal baru</span></button>
       </div>
 
-      <input type="file" id="studioDropInput" accept=".docx,.pdf,.csv,.zip" multiple hidden>
+      <input type="file" id="studioDropInput" accept=".docx,.pdf,.csv,.zip,.soalin" multiple hidden>
       <label class="studioDropZone" for="studioDropInput" data-drop="studio">
         <span style="font-size:22px;color:var(--accent,#7c5cff);">${svgIcon("document")}</span>
-        <strong>Drag &amp; drop .docx / .zip / .pdf / .csv untuk dibuka di S.Studio</strong>
+        <strong>Drag &amp; drop .soalin / .docx / .zip / .pdf / .csv untuk dibuka di S.Studio</strong>
         <span style="font-size:12px;color:var(--muted,#9aa0b4);">Hanya mengedit isi soal (.docx). Materi sumber PDF tetap utuh dan tidak diubah.</span>
       </label>
 
@@ -396,7 +396,7 @@ function renderStudioScreen() {
             ${studioSaving ? `<span class="soalinSpinner"></span>` : svgIcon("save")} <span>Simpan</span>
           </button>
           <button type="button" class="studioIconBtn" id="studioPlayBtn" data-tip="Mainkan paket ini" data-tip-pos="bottom" aria-label="Mainkan">${svgIcon("play")}</button>
-          <button type="button" class="studioIconBtn" data-dl-quiz="${escapeAttr(studioRecId)}" data-tip="Export .docx" data-tip-pos="bottom" aria-label="Export docx">${svgIcon("download")}</button>
+          <button type="button" class="studioIconBtn" data-dl-soalin="${escapeAttr(studioRecId)}" data-tip="Export .soalin" data-tip-pos="bottom" aria-label="Export .soalin">${svgIcon("download")}</button>
           <button type="button" class="studioIconBtn" id="studioAddQBtn" data-tip="Tambah soal baru" data-tip-pos="bottom" aria-label="Tambah soal">${svgIcon("plus")}</button>
         </div>
       </div>

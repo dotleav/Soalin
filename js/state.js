@@ -443,13 +443,35 @@ async function handleDocx(fileList) {
     dropMsg = [...msgs, `[wait] Mengonversi ${file.name}…`].join("\n");
     render();
     try {
-      const converted = /\.soalin$/i.test(file.name)
-        ? await decodeSoalinFile(await file.arrayBuffer())
-        : /\.csv$/i.test(file.name)
-          ? parseCsvQuestions(await file.text())
-          : /\.zip$/i.test(file.name)
-            ? await convertZipBundle(await file.arrayBuffer(), (m) => { dropMsg = [...msgs, `[wait] ${m}`].join("\n"); render(); })
-            : await convertDocx(await file.arrayBuffer());
+      let converted;
+      if (/\.soalin$/i.test(file.name)) {
+        const buf = await file.arrayBuffer();
+        if (isSoalinPasswordProtected(buf)) {
+          let pwd = prompt(`File "${file.name}" dikunci password.\nMasukkan password untuk membukanya:`, "");
+          if (pwd === null) throw new Error("Dibatalkan (butuh password).");
+          while (true) {
+            try {
+              converted = await decodeSoalinFile(buf, { password: pwd });
+              break;
+            } catch (err) {
+              if (err && err.code === "SOALIN_WRONG_PASSWORD") {
+                pwd = prompt(`Password salah untuk "${file.name}". Coba lagi:`, "");
+                if (pwd === null) throw new Error("Dibatalkan (password salah).");
+                continue;
+              }
+              throw err;
+            }
+          }
+        } else {
+          converted = await decodeSoalinFile(buf);
+        }
+      } else if (/\.csv$/i.test(file.name)) {
+        converted = parseCsvQuestions(await file.text());
+      } else if (/\.zip$/i.test(file.name)) {
+        converted = await convertZipBundle(await file.arrayBuffer(), (m) => { dropMsg = [...msgs, `[wait] ${m}`].join("\n"); render(); });
+      } else {
+        converted = await convertDocx(await file.arrayBuffer());
+      }
       const { questions, blobs, stats } = converted;
       if (!stats.normal && !stats.rusak && !stats.isian) throw new Error("Tidak ada soal terdeteksi. Format: 1. Soal / A. … E. / Kunci: X / {penjelasan}");
       for (const q of questions) delete q.sources;

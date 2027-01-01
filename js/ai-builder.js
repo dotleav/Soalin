@@ -777,23 +777,32 @@ async function quizDocxBlob(rec) {
 }
 
 async function downloadQuizById(recId) {
-  try {
-    const rec = await loadCustomFull(recId);
-    if (!rec) throw new Error("kuis tidak ditemukan.");
-    downloadBlob(await quizDocxBlob(rec), `${aiSafeName(rec.title)}.docx`);
-  } catch (e) {
-    dropMsg = `[err] Unduh gagal: ${e.message}`; pickerOpen = true; render();
-  }
+  return downloadSoalinById(recId);
 }
 
-// File docx asli diunduh apa adanya. PDF diubah jadi docx dari teks + gambarnya.
+// Semua unduhan dari Soalin diubah menjadi .soalin (bukan .docx / .csv).
 async function downloadUpload(u) {
   try {
-    if (u.ext === "docx") return downloadBlob(u.blob, aiSafeName(u.name));
-    const dump = await dumpSource(await u.blob.arrayBuffer());
-    const blocks = [];
-    await dumpBlocks(dump.lines, dump.images, blocks, new Map());
-    downloadBlob(await buildDocx(blocks), `${aiSafeName(baseName(u.name))}.docx`);
+    const title = baseName(u.name || "soalin");
+    const password = promptSoalinExportPassword(title);
+    if (password === null) return;
+    let rec;
+    if (u.ext === "soalin") {
+      const buf = await u.blob.arrayBuffer();
+      if (!password && !isSoalinPasswordProtected(buf)) {
+        return triggerSoalinDownload(u.blob, title);
+      }
+      const decoded = await decodeSoalinFile(buf);
+      rec = { title: decoded.title || title, tag: decoded.tag || "", questions: decoded.questions, blobs: decoded.blobs };
+    } else {
+      const converted = await convertDocx(await u.blob.arrayBuffer());
+      if (!converted.questions || !converted.questions.length) {
+        throw new Error("Tidak ada soal terdeteksi untuk dikonversi ke .soalin.");
+      }
+      rec = { title, tag: "", questions: converted.questions, blobs: converted.blobs || [] };
+    }
+    const blob = await encodeSoalinFile(rec, { password });
+    triggerSoalinDownload(blob, title);
   } catch (e) {
     dropMsg = `[err] Unduh gagal: ${e.message}`; pickerOpen = true; render();
   }
