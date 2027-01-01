@@ -175,6 +175,7 @@ function renderCustomCard() {
             <button type="button" class="customActBtn" data-tag-custom="${escapeAttr(rec.id)}">${svgIcon("folder")} ${rec.tag ? "Ubah Tag" : "Tambah Tag"}</button>
             <button type="button" class="customActBtn" data-dl-csv="${escapeAttr(rec.id)}">${AI_DL_ICON} CSV</button>
             <button type="button" class="customActBtn" data-dl-quiz="${escapeAttr(rec.id)}">${AI_DL_ICON} .docx</button>
+            <button type="button" class="customActBtn" data-dl-soalin="${escapeAttr(rec.id)}">${AI_DL_ICON} .soalin</button>
             <button type="button" class="customActBtn danger" data-del-custom="${escapeAttr(rec.id)}">${svgIcon("trash")} Hapus</button>
           </div>` : ""}
         </div>`;
@@ -196,12 +197,12 @@ function renderCustomCard() {
       ${tagBar}
       ${list}
       <div class="dropGrid">
-        <input type="file" id="customInput" accept=".docx,.pdf,.csv,.zip" multiple hidden>
+        <input type="file" id="customInput" accept=".docx,.pdf,.csv,.zip,.soalin" multiple hidden>
         <label class="dropZone" for="customInput">
           <span class="dropIcon">${svgIcon("document")}</span>
           <span class="dropTitle">Tambah kuis custom</span>
           <span class="dropSub">Drag &amp; drop</span>
-          <span class="dropFormats"><code>.docx</code><code>.pdf</code><code>.csv</code><code>.zip</code></span>
+          <span class="dropFormats"><code>.docx</code><code>.pdf</code><code>.csv</code><code>.zip</code><code>.soalin</code></span>
           <span class="dropGuide">Masukan soal.docx yang <strong>sudah</strong> sesuai template</span>
         </label>
         ${renderAiDropZone()}

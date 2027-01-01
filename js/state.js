@@ -434,23 +434,33 @@ async function convertZipBundle(buf, onProgress) {
 }
 
 async function handleDocx(fileList) {
-  const files = [...fileList].filter((f) => /\.(docx|pdf|csv|zip)$/i.test(f.name));
+  const files = [...fileList].filter((f) => /\.(docx|pdf|csv|zip|soalin)$/i.test(f.name));
   pickerOpen = true; // pesan (proses/gagal) harus kelihatan walau lagi di tengah kuis
-  if (!files.length) { dropMsg = "[warn] Pilih file Word (.docx), PDF (.pdf), CSV (.csv), atau ZIP (.zip)."; render(); return; }
+  if (!files.length) { dropMsg = "[warn] Pilih file Word (.docx), PDF (.pdf), CSV (.csv), ZIP (.zip), atau Soalin (.soalin)."; render(); return; }
   const msgs = [];
   let last = null;
   for (const file of files) {
     dropMsg = [...msgs, `[wait] Mengonversi ${file.name}…`].join("\n");
     render();
     try {
-      const { questions, blobs, stats } = /\.csv$/i.test(file.name)
-        ? parseCsvQuestions(await file.text())
-        : /\.zip$/i.test(file.name)
-          ? await convertZipBundle(await file.arrayBuffer(), (m) => { dropMsg = [...msgs, `[wait] ${m}`].join("\n"); render(); })
-          : await convertDocx(await file.arrayBuffer());
+      const converted = /\.soalin$/i.test(file.name)
+        ? await decodeSoalinFile(await file.arrayBuffer())
+        : /\.csv$/i.test(file.name)
+          ? parseCsvQuestions(await file.text())
+          : /\.zip$/i.test(file.name)
+            ? await convertZipBundle(await file.arrayBuffer(), (m) => { dropMsg = [...msgs, `[wait] ${m}`].join("\n"); render(); })
+            : await convertDocx(await file.arrayBuffer());
+      const { questions, blobs, stats } = converted;
       if (!stats.normal && !stats.rusak && !stats.isian) throw new Error("Tidak ada soal terdeteksi. Format: 1. Soal / A. … E. / Kunci: X / {penjelasan}");
       for (const q of questions) delete q.sources;
-      const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: file.name.replace(/\.(docx|pdf|csv|zip)$/i, ""), questions, blobs, savedAt: Date.now() };
+      const rec = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        title: converted.title || file.name.replace(/\.(docx|pdf|csv|zip|soalin)$/i, ""),
+        tag: converted.tag || "",
+        questions,
+        blobs,
+        savedAt: Date.now(),
+      };
       let saved = true;
       await idb("readwrite", (st) => st.put(rec, "cq:" + rec.id)).catch(() => { saved = false; });
       customQuizzes.unshift({ ...customMeta(rec, "cq:" + rec.id), transient: !saved });

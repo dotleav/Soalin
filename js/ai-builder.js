@@ -903,6 +903,8 @@ document.addEventListener("change", (e) => {
 document.addEventListener("click", (e) => {
   const dl = e.target.closest?.("[data-dl-quiz]");
   if (dl) { downloadQuizById(dl.dataset.dlQuiz); return; }
+  const dlS = e.target.closest?.("[data-dl-soalin]");
+  if (dlS) { downloadSoalinById(dlS.dataset.dlSoalin); return; }
   const b = e.target.closest?.("[data-ai]");
   if (!b || b.disabled) return;
   const u = uploads.find((x) => x.id === b.dataset.id);
