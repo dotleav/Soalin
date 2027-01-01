@@ -232,8 +232,10 @@ h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !
   display: flex;
   flex-direction: column;
   gap: 2px;
-  animation: dropPopIn 140ms var(--ease-out) both;
   transform-origin: top right;
+}
+.quizMorePopover.is-fresh {
+  animation: dropPopIn 140ms var(--ease-out) both;
 }
 .quizMoreItem {
   display: flex;
@@ -251,8 +253,15 @@ h1.pkgTitleActive { flex: 1 1 0 !important; min-width: 0 !important; margin: 0 !
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color 140ms ease, border-color 140ms ease;
 }
-.quizMoreItem:hover { background: var(--card-soft); border-color: var(--border-light); }
+.quizMoreItem:active:not(:disabled) { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) {
+  .quizMoreItem:hover { background: var(--card-soft); border-color: var(--border-light); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quizMoreItem:active:not(:disabled) { transform: none; }
+}
 .quizMoreItem.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .quizMoreItem.isBreak { background: color-mix(in srgb, var(--correct, #23997a) 15%, transparent); border-color: var(--correct, #23997a); color: var(--correct, #23997a); }
 .quizMoreItem.danger { color: var(--wrong); }
@@ -303,6 +312,116 @@ body.lightv2 .quizMorePopover { box-shadow: none !important; border-width: 1px !
   .quizMoreBtn, .quizMorePopover { display: none !important; }
   .pkgSwitchBtn { width: auto !important; padding: 0 11px !important; gap: 6px; }
   .pkgSwitchBtn .lbl { display: inline !important; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+}
+
+/* Editable Fokus timer badge inside Opsi popover */
+.pomoTimeEdit {
+  cursor: text;
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 140ms ease, background-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pomoTimeEdit:hover { border-color: var(--accent); }
+}
+.pomoTimeEdit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pomoTimeInput {
+  width: 52px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+
+/* Animated Focus-complete break prompt */
+.pomoPromptCard {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 1600;
+  width: min(390px, calc(100vw - 28px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--card, #1e1836);
+  color: var(--text, #f3f1ff);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
+  transform: translate(-50%, 0) scale(1);
+  opacity: 1;
+  transition:
+    transform 280ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    opacity 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+@starting-style {
+  .pomoPromptCard {
+    opacity: 0;
+    transform: translate(-50%, 18px) scale(0.94);
+  }
+}
+.pomoPromptCard.is-leaving {
+  opacity: 0;
+  transform: translate(-50%, 12px) scale(0.96);
+  transition-duration: 180ms;
+  pointer-events: none;
+}
+.pomoPromptIcon {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--correct, #23997a) 16%, transparent);
+  color: var(--correct, #23997a);
+}
+.pomoPromptIcon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--correct, #23997a);
+  opacity: 0;
+  animation: pomoRingPulse 1.6s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) 2;
+}
+@keyframes pomoRingPulse {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+.pomoPromptBody { flex: 1; min-width: 0; }
+.pomoPromptTitle { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.02em; color: var(--correct, #23997a); margin-bottom: 2px; }
+.pomoPromptMsg { font-size: 0.9rem; line-height: 1.4; color: var(--text); }
+.pomoPromptActions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.pomoPromptBtn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 140ms ease;
+}
+.pomoPromptBtn:active { transform: scale(0.96); }
+.pomoPromptBtn.primary { background: var(--correct, #23997a); color: #fff; }
+.pomoPromptBtn.ghost { background: var(--card-soft); color: var(--text-secondary); border-color: var(--border); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pomoPromptCard {
+    transition: opacity 140ms ease;
+    transform: translate(-50%, 0);
+  }
+  @starting-style {
+    .pomoPromptCard { opacity: 0; transform: translate(-50%, 0); }
+  }
+  .pomoPromptCard.is-leaving { opacity: 0; transform: translate(-50%, 0); }
+  .pomoPromptIcon::after { animation: none; }
+  .pomoPromptBtn:active { transform: none; }
 }
 
 body.p5 h1.pkgTitleActive, body.doksli h1.pkgTitleActive { letter-spacing: 0.02em !important; }

@@ -210,12 +210,61 @@ function attachHandlers() {
   if (quizMoreBtn) quizMoreBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     quizMoreOpen = !quizMoreOpen;
+    window._quizMoreFresh = quizMoreOpen;
+    window._quizMoreScrollY = window.scrollY || 0;
     render();
   });
+  const pomoMoreTime = document.getElementById("pomoMoreTime");
+  if (pomoMoreTime && typeof pomoSetDuration === "function") {
+    const startInlineEdit = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (pomoMoreTime.querySelector("input")) return;
+      const curSec = typeof pomoLeftSec === "number" ? pomoLeftSec : 1500;
+      const initialVal = curSec % 60 === 0 ? String(Math.round(curSec / 60)) : pomoFmt(curSec);
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "pomoTimeInput mono";
+      input.value = initialVal;
+      input.inputMode = "numeric";
+      input.setAttribute("aria-label", "Durasi fokus (menit atau MM:SS)");
+      input.placeholder = "25";
+      pomoMoreTime.textContent = "";
+      pomoMoreTime.appendChild(input);
+      let done = false;
+      const finish = (save) => {
+        if (done) return;
+        done = true;
+        if (save) pomoSetDuration(input.value);
+        if (pomoMoreTime.contains(input)) pomoMoreTime.removeChild(input);
+        pomoMoreTime.textContent = pomoFmt(pomoLeftSec);
+        pomoUpdateDom();
+      };
+      input.addEventListener("click", (ev) => ev.stopPropagation());
+      input.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
+        else if (ev.key === "Escape") { ev.preventDefault(); finish(false); }
+      });
+      input.addEventListener("blur", () => finish(true));
+      input.focus();
+      input.select();
+    };
+    pomoMoreTime.addEventListener("click", startInlineEdit);
+    pomoMoreTime.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") startInlineEdit(e);
+    });
+  }
+
   app.querySelectorAll("[data-more-proxy]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (e.target.closest?.("#pomoMoreTime")) return;
       const targetId = btn.dataset.moreProxy;
-      quizMoreOpen = false;
+      const keepOpen = targetId === "shuffleBtn" || targetId === "optShuffleBtn" || targetId === "pomoBtn" || targetId === "pomoResetBtn" || targetId === "muteBtn";
+      quizMoreOpen = keepOpen;
+      window._quizMoreFresh = false;
+      if (keepOpen) window._quizMoreScrollY = window.scrollY || 0;
       if (targetId === "shuffleBtn") {
         if (quizMode === "biasa") handleBiasaShuffleToggle();
         else { tentamenShuffleOn = !tentamenShuffleOn; render(); }
@@ -224,10 +273,8 @@ function attachHandlers() {
         render();
       } else if (targetId === "pomoBtn" && typeof pomoToggle === "function") {
         pomoToggle();
-        render();
       } else if (targetId === "pomoResetBtn" && typeof pomoReset === "function") {
         pomoReset();
-        render();
       } else if (targetId === "muteBtn" && typeof toggleMute === "function") {
         toggleMute();
       } else if (targetId === "hideHeaderBtn") {
@@ -239,6 +286,7 @@ function attachHandlers() {
       } else {
         render();
       }
+      if (keepOpen) window._quizMoreScrollY = window.scrollY || 0;
     });
   });
   const quizMoreResetBtn = document.getElementById("quizMoreResetBtn");
@@ -328,7 +376,60 @@ function attachHandlers() {
   if (loadMoreBtn) loadMoreBtn.addEventListener("click", handleBiasaLoadMore);
 
   app.querySelectorAll(".modeTile[data-diff]").forEach(btn => {
-    btn.addEventListener("click", () => { tentamenDifficulty = btn.dataset.diff; render(); });
+    btn.addEventListener("click", () => {
+      const nextDiff = btn.dataset.diff;
+      if (!nextDiff || !DIFFICULTY_CONFIG[nextDiff]) return;
+      if (nextDiff === tentamenDifficulty) return;
+      tentamenDifficulty = nextDiff;
+
+      // Update selection in place so mode stickers never blink or unmount.
+      app.querySelectorAll(".modeTile[data-diff]").forEach(tile => {
+        const isActive = tile.dataset.diff === nextDiff;
+        tile.classList.toggle("active", isActive);
+        tile.setAttribute("aria-pressed", String(isActive));
+      });
+
+      const cfg = DIFFICULTY_CONFIG[nextDiff];
+      const cbt = !!cfg.cbt;
+      const allQuizzable = allQuestions.filter(q => !q.isBroken);
+      const bmSet = new Set(Array.isArray(biasaBookmarks) ? biasaBookmarks : []);
+      const qCount = tentamenBookmarkedOnly ? allQuizzable.filter(q => bmSet.has(q.id)).length : allQuizzable.length;
+      const timerSec = cfg.timerSeconds;
+      const estLabel = timerSec === 0 ? "\u221E" : ((qCount * timerSec) < 60 ? `${qCount * timerSec} dtk` : `${Math.ceil((qCount * timerSec) / 60)} menit`);
+      const timerLabel = timerSec === 0 ? "\u221E" : `${timerSec}s`;
+
+      const s2Val = document.getElementById("cbtStatTime");
+      const s2Lbl = document.getElementById("tentStat2Lbl");
+      const s3Val = document.getElementById("tentStat3Val");
+      const s3Lbl = document.getElementById("tentStat3Lbl");
+      if (s2Val && s2Lbl && s3Val && s3Lbl) {
+        s2Val.textContent = cbt ? cbtFmtDurasi(cbtTimeLimitSec) : timerLabel;
+        s2Lbl.textContent = cbt ? "Batas paket" : "Timer/soal";
+        s3Val.textContent = cbt ? "Bebas" : estLabel;
+        s3Lbl.textContent = cbt ? "Navigasi" : "Estimasi";
+      }
+
+      const cbtSlot = document.getElementById("cbtTimeSlot");
+      if (cbtSlot) {
+        cbtSlot.classList.toggle("is-open", cbt);
+        if (cbt) {
+          cbtSlot.removeAttribute("aria-hidden");
+          cbtSlot.removeAttribute("inert");
+        } else {
+          cbtSlot.setAttribute("aria-hidden", "true");
+          cbtSlot.setAttribute("inert", "");
+        }
+      }
+
+      const startBtnEl = document.getElementById("startTentamenBtn");
+      if (startBtnEl) {
+        startBtnEl.style.background = cfg.color;
+        const sticker = startBtnEl.querySelector(".startSticker");
+        if (sticker && sticker.getAttribute("src") !== cfg.sticker) {
+          sticker.setAttribute("src", cfg.sticker);
+        }
+      }
+    });
   });
 
   const startBtn = document.getElementById("startTentamenBtn");
@@ -1028,10 +1129,22 @@ render = function () {
 
 boot();
 
+window.addEventListener("scroll", () => {
+  if (typeof quizMoreOpen !== "undefined" && quizMoreOpen) {
+    const base = typeof window._quizMoreScrollY === "number" ? window._quizMoreScrollY : 0;
+    if (Math.abs((window.scrollY || 0) - base) > 6) {
+      quizMoreOpen = false;
+      window._quizMoreFresh = false;
+      render();
+    }
+  }
+}, { passive: true });
+
 document.addEventListener("click", (e) => {
   // Tutup popover opsi kuis saat klik di luar
   if (typeof quizMoreOpen !== "undefined" && quizMoreOpen && !e.target.closest?.("#quizMoreMenu, #quizMoreBtn")) {
     quizMoreOpen = false;
+    window._quizMoreFresh = false;
     render();
     return;
   }

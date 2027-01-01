@@ -356,8 +356,13 @@ document.addEventListener("keydown", (e) => {
 // active: tile yang dipilih. attrs: atribut tambahan (mis. data-mp-act). note: teks kecil di bawah caption.
 function modeTileHtml(k, active, attrs = "", note = "") {
   const c = DIFFICULTY_CONFIG[k];
+  const tip = c.cbt
+    ? "Batas waktu total paket"
+    : c.timerSeconds === 0
+      ? "Tanpa batas waktu"
+      : `${c.timerSeconds} detik/soal`;
   return `
-    <button class="modeTile${active ? " active" : ""}" data-diff="${k}" ${attrs} style="--mc:${c.color};" aria-pressed="${active}" aria-label="${escapeAttr(c.label)}${c.tentamen ? ", Tentamen" : ""}">
+    <button class="modeTile${active ? " active" : ""}" data-diff="${k}" ${attrs} data-tip="${escapeAttr(tip)}" style="--mc:${c.color};" aria-pressed="${active}" aria-label="${escapeAttr(c.label)}${c.tentamen ? ", Tentamen" : ""}, ${escapeAttr(tip)}">
       ${c.tentamen ? `<span class="modeBadge">Tentamen</span>` : ""}
       <img class="modeSticker" src="${c.sticker}" alt="" draggable="false">
       <span class="modeCaption">${c.descHtml || escapeHtml(c.desc || "")}</span>

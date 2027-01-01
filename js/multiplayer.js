@@ -549,9 +549,40 @@ async function mpAct(act, el) {
         await mpCreateRoom(missed, `${mpRoom.meta?.title || "Mabar"} (Rematch)`);
         break;
       }
-      case "pickdiff":
-        mpDiff = el.dataset.diff;
-        break;
+      case "pickdiff": {
+        const nextDiff = el.dataset.diff;
+        if (!nextDiff || !DIFFICULTY_CONFIG[nextDiff]) return;
+        if (nextDiff === mpDiff) return;
+        mpDiff = nextDiff;
+        const cbt = nextDiff === "cbt";
+        document.querySelectorAll('.modeTile[data-mp-act="pickdiff"]').forEach(tile => {
+          const isActive = tile.dataset.diff === nextDiff;
+          tile.classList.toggle("active", isActive);
+          tile.setAttribute("aria-pressed", String(isActive));
+        });
+        const cbtSlot = document.getElementById("mpCbtTimeSlot");
+        if (cbtSlot) {
+          cbtSlot.classList.toggle("is-open", cbt);
+          if (cbt) { cbtSlot.removeAttribute("aria-hidden"); cbtSlot.removeAttribute("inert"); }
+          else { cbtSlot.setAttribute("aria-hidden", "true"); cbtSlot.setAttribute("inert", ""); }
+        }
+        const fastSlot = document.getElementById("mpFastSlot");
+        if (fastSlot) {
+          fastSlot.classList.toggle("is-open", !cbt);
+          if (!cbt) { fastSlot.removeAttribute("aria-hidden"); fastSlot.removeAttribute("inert"); }
+          else { fastSlot.setAttribute("aria-hidden", "true"); fastSlot.setAttribute("inert", ""); }
+        }
+        const createBtn = document.getElementById("mpCreateBtn");
+        if (createBtn) {
+          const dcfg = DIFFICULTY_CONFIG[nextDiff];
+          createBtn.style.background = dcfg.color;
+          const sticker = createBtn.querySelector(".startSticker");
+          if (sticker && sticker.getAttribute("src") !== dcfg.sticker) {
+            sticker.setAttribute("src", dcfg.sticker);
+          }
+        }
+        return;
+      }
       case "create":
         mpBusy = true; render();
         await mpCreateRoom();

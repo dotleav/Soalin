@@ -32,7 +32,8 @@ function renderHeaderZone(tabBarHtml = "") {
   const optShufOn = typeof optShuffleOn !== "undefined" && optShuffleOn;
   const pomoIsBreak = typeof pomoPhase !== "undefined" && pomoPhase === "break";
   const pomoRunning = typeof pomoActive !== "undefined" && pomoActive;
-  const pomoStarted = typeof pomoActive !== "undefined" && (pomoRunning || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== (pomoIsBreak ? 300 : 1500)));
+  const pomoDefault = typeof pomoDefaultSec === "function" ? pomoDefaultSec() : (pomoIsBreak ? 300 : 1500);
+  const pomoStarted = typeof pomoActive !== "undefined" && (pomoRunning || (typeof pomoLeftSec !== "undefined" && typeof pomoPhase !== "undefined" && pomoLeftSec !== pomoDefault));
   const pomoTimeStr = typeof pomoFmt === "function" ? pomoFmt(pomoLeftSec) : "25:00";
   const pomoPhaseTxt = pomoIsBreak ? "Istirahat" : "Fokus";
   const pomoIcon = pomoIsBreak ? "hdr-fokus-break" : (pomoRunning ? "hdr-fokus-active" : "hdr-fokus");
@@ -83,18 +84,16 @@ function renderHeaderZone(tabBarHtml = "") {
           <button type="button" class="hBarBtn tipRight quizMoreBtn${hasActiveMoreOpt ? " hasActive hasDot" : ""}${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? " open active" : ""}" id="quizMoreBtn" data-tip="Opsi" data-tip-pos="bottom" aria-expanded="${typeof quizMoreOpen !== "undefined" && quizMoreOpen}" aria-controls="quizMoreMenu" aria-label="Opsi">${svgIcon("hdr-opsi")}<span class="hBarDot" aria-hidden="true"></span></button>
         </div>
         ${typeof quizMoreOpen !== "undefined" && quizMoreOpen ? `
-        <div class="quizMorePopover" id="quizMoreMenu" role="menu" aria-label="Opsi">
-          <button type="button" class="quizMoreItem${pomoRunning ? (pomoIsBreak ? " isBreak" : " active") : ""}" role="menuitem" data-more-proxy="pomoBtn">
+        <div class="quizMorePopover${window._quizMoreFresh ? " is-fresh" : ""}" id="quizMoreMenu" role="menu" aria-label="Opsi">
+          <button type="button" class="quizMoreItem${pomoRunning ? (pomoIsBreak ? " isBreak" : " active") : ""}" id="pomoMoreRow" role="menuitem" data-more-proxy="pomoBtn">
             <span class="quizMoreItemIcon">${svgIcon(pomoIcon)}</span>
-            <span class="quizMoreItemText">${pomoPhaseTxt}</span>
-            <span class="quizMoreState mono">${pomoTimeStr}</span>
+            <span class="quizMoreItemText" id="pomoMoreText">${pomoPhaseTxt}</span>
+            <span class="quizMoreState mono pomoTimeEdit" id="pomoMoreTime" role="button" tabindex="0" title="Klik untuk ubah durasi" aria-label="Ubah durasi ${pomoPhaseTxt.toLowerCase()} (${pomoTimeStr})">${pomoTimeStr}</span>
           </button>
-          ${pomoStarted ? `
-          <button type="button" class="quizMoreItem" role="menuitem" data-more-proxy="pomoResetBtn">
+          <button type="button" class="quizMoreItem" id="pomoMoreResetRow" role="menuitem" data-more-proxy="pomoResetBtn"${pomoStarted ? "" : " hidden"}>
             <span class="quizMoreItemIcon">${svgIcon("hdr-reset")}</span>
-            <span class="quizMoreItemText">Reset Pomodoro</span>
-            <span class="quizMoreState mono">25:00</span>
-          </button>` : ""}
+            <span class="quizMoreItemText">Reset Fokus</span>
+          </button>
           <button type="button" class="quizMoreItem${toneOn ? " active" : ""}" role="menuitemcheckbox" aria-checked="${toneOn}" data-more-proxy="muteBtn">
             <span class="quizMoreItemIcon">${svgIcon(toneOn ? "hdr-tone-on" : "hdr-tone-off")}</span>
             <span class="quizMoreItemText">Answertone</span>

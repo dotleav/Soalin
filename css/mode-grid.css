@@ -2,6 +2,7 @@
 /* Dimuat terakhir: menimpa aturan tema (p5, sxf, doksli) bila perlu. */
 
 /* ── Pemilih mode: stiker + teks lucu di bawahnya ── */
+.modeSectionLabel { text-align: center; justify-content: center; }
 .modeGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
@@ -15,31 +16,50 @@
   background: none; border: 0; border-radius: 14px;
   color: var(--text); font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.15s;
+  transition: transform 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
-@media (hover: hover) { .modeTile:hover { transform: translateY(-2px); } }
 .modeTile:focus-visible { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .modeSticker {
   display: block; width: 100%; max-width: 150px; height: auto;
   aspect-ratio: 1000 / 915; object-fit: contain;
   -webkit-user-drag: none; user-select: none; pointer-events: none;
-  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.22));
-  opacity: 0.72;
-  transition: transform 0.18s, filter 0.18s, opacity 0.18s;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.16));
+  opacity: 0.56;
+  transform: scale(0.93);
+  transform-origin: center bottom;
+  transition:
+    transform 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    opacity 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    filter 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  will-change: transform, opacity;
 }
-@media (hover: hover) { .modeTile:hover .modeSticker { opacity: 0.95; } }
+@media (hover: hover) and (pointer: fine) {
+  .modeTile:not(.active):hover .modeSticker {
+    opacity: 0.86;
+    transform: translateY(-2px) scale(0.98);
+  }
+  .modeTile.active:hover .modeSticker {
+    transform: translateY(-5px) scale(1.08);
+  }
+}
+.modeTile:active .modeSticker {
+  transform: scale(0.91);
+  transition-duration: 100ms;
+}
 .modeTile.active .modeSticker {
   opacity: 1;
-  filter: drop-shadow(0 0 10px var(--mc)) drop-shadow(0 6px 0 rgba(0, 0, 0, 0.3));
+  transform: translateY(-4px) scale(1.06);
+  filter: drop-shadow(0 0 11px var(--mc)) drop-shadow(0 6px 0 rgba(0, 0, 0, 0.28));
 }
 .modeCaption {
   min-height: 3.6em;
   font-size: 0.78rem; line-height: 1.35; text-align: center;
   color: var(--muted);
+  transition: color 180ms ease, transform 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 .modeCaption s { opacity: 0.85; }
-.modeCaption b { color: var(--text); }
-.modeTile.active .modeCaption { color: var(--mc); font-weight: 700; }
+.modeCaption b { color: var(--text); transition: color 180ms ease; }
+.modeTile.active .modeCaption { color: var(--mc); font-weight: 700; transform: translateY(-1px); }
 .modeTile.active .modeCaption b { color: var(--mc); }
 body .modeTile[data-diff="cbt"].active .modeCaption { color: var(--text); }
 .modeBadge {
@@ -48,10 +68,37 @@ body .modeTile[data-diff="cbt"].active .modeCaption { color: var(--text); }
   background: var(--accent); color: #1b1200;
   font-size: 0.6rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
-  transform: rotate(7deg);
+  transform: rotate(7deg) scale(0.94);
+  opacity: 0.72;
   pointer-events: none;
+  transition: transform 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 180ms ease;
+}
+.modeTile.active .modeBadge {
+  opacity: 1;
+  transform: rotate(7deg) translateY(-2px) scale(1.02);
 }
 .startSticker { height: 1.5em; width: auto; vertical-align: middle; margin-left: 2px; }
+.startTentamenBtn {
+  transition: background-color 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 150ms ease;
+}
+
+/* ── CBT: slot batas waktu (transisi halus tanpa blink) ── */
+.cbtTimeSlot {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-rows 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.cbtTimeSlot.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.cbtTimeSlotInner {
+  overflow: hidden;
+  min-height: 0;
+}
 
 /* ── CBT: batas waktu satu paket ── */
 .cbtTimeCard {
@@ -176,3 +223,60 @@ body.sxf .cbtNum.current { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #e8557a; }
 /* Tracker: angka benar/salah berwarna sesuai tema; logo picker */
 .tracker .sub .bad { color: var(--wrong); font-weight: 700; }
 .brandMark { display: inline-block; vertical-align: -0.12em; margin-left: 0.3em; }
+
+/* Stagger masuk sekali jalan di layar hasil Tentamen/CBT */
+.resultStagger > .scoreHero,
+.resultStagger > .statsGrid3,
+.resultStagger > .progressCard,
+.resultStagger > .resultActionsRow {
+  opacity: 0;
+  transform: translateY(8px);
+  animation: resultRiseIn 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
+}
+.resultStagger > .scoreHero { animation-delay: 0ms; }
+.resultStagger > .statsGrid3 { animation-delay: 45ms; }
+.resultStagger > .progressCard { animation-delay: 85ms; }
+.resultStagger > .resultActionsRow { animation-delay: 120ms; }
+@keyframes resultRiseIn {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modeSticker,
+  .modeCaption,
+  .modeBadge,
+  .cbtTimeSlot,
+  .startTentamenBtn {
+    transition-duration: 120ms;
+    transition-property: opacity, color, background-color, filter;
+  }
+  .modeSticker,
+  .modeTile:active .modeSticker,
+  .modeTile.active .modeSticker,
+  .modeTile.active .modeCaption {
+    transform: none;
+  }
+  .modeBadge,
+  .modeTile.active .modeBadge {
+    transform: rotate(7deg);
+  }
+  body.darkv2 .modeBadge,
+  body.lightv2 .modeBadge,
+  body.darkv2 .modeTile.active .modeBadge,
+  body.lightv2 .modeTile.active .modeBadge {
+    transform: none;
+  }
+  .cbtTimeSlot {
+    transition: none;
+  }
+  .resultStagger > .scoreHero,
+  .resultStagger > .statsGrid3,
+  .resultStagger > .progressCard,
+  .resultStagger > .resultActionsRow {
+    transform: none;
+    animation: resultFadeOnly 120ms ease forwards;
+  }
+  @keyframes resultFadeOnly {
+    to { opacity: 1; }
+  }
+}

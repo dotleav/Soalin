@@ -48,14 +48,16 @@ function renderMpJoin() {
         </div>
         ${mpErrorHtml()}
         <div class="mpDivider"></div>
-        <div class="sectionLabel">Jadi host? Pilih mode</div>
+        <div class="sectionLabel modeSectionLabel">Jadi host? Pilih mode</div>
         <div class="modeGrid">${cards}</div>
-        ${mpDiff === "cbt" ? renderCbtTimeBar() : ""}
+        <div class="cbtTimeSlot${mpDiff === "cbt" ? " is-open" : ""}" id="mpCbtTimeSlot"${mpDiff === "cbt" ? "" : ` aria-hidden="true" inert`}><div class="cbtTimeSlotInner">${renderCbtTimeBar()}</div></div>
         <button class="mpShuffleRow${mpShuffle ? " on" : ""}" data-mp-act="toggleshuffle">
           <span>${svgIcon("shuffle")} Acak urutan soal</span><span class="mpSwitch${mpShuffle ? " on" : ""}"></span>
         </button>
-        ${mpDiff !== "cbt" ? `<button class="mpShuffleRow${typeof mpFastMode !== "undefined" && mpFastMode ? " on" : ""}" data-mp-act="togglefast"><span>${svgIcon("timer")} Mode Adu Cepat (bonus kecepatan)</span><span class="mpSwitch${typeof mpFastMode !== "undefined" && mpFastMode ? " on" : ""}"></span></button>` : ""}
-        <button class="mpCreateBtn" data-mp-act="create" style="background:${dcfg.color};" ${mpBusy ? "disabled" : ""}>${svgIcon("play")} Buat room <img class="startSticker" src="${dcfg.sticker}" alt="" aria-hidden="true"></button>
+        <div class="mpSlot${mpDiff !== "cbt" ? " is-open" : ""}" id="mpFastSlot"${mpDiff !== "cbt" ? "" : ` aria-hidden="true" inert`}><div class="mpSlotInner">
+          <button class="mpShuffleRow${typeof mpFastMode !== "undefined" && mpFastMode ? " on" : ""}" data-mp-act="togglefast"><span>${svgIcon("timer")} Mode Adu Cepat (bonus kecepatan)</span><span class="mpSwitch${typeof mpFastMode !== "undefined" && mpFastMode ? " on" : ""}"></span></button>
+        </div></div>
+        <button class="mpCreateBtn" id="mpCreateBtn" data-mp-act="create" style="background:${dcfg.color};" ${mpBusy ? "disabled" : ""}>${svgIcon("play")} Buat room <img class="startSticker" src="${dcfg.sticker}" alt="" aria-hidden="true"></button>
       </div>
     </main>`;
 }

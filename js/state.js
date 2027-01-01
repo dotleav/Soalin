@@ -993,25 +993,109 @@ function getConfidenceSummary() {
   return { sureRight, sureWrong, guessRight, guessWrong, blindSpots };
 }
 
-// ── Timer Pomodoro di Header ──────────────────────────────────────────────
+// ── Timer Fokus di Header & Opsi ──────────────────────────────────────────
 let pomoActive = false;
 let pomoPhase = "focus"; // "focus" | "break"
-let pomoLeftSec = 25 * 60;
+let pomoFocusSec = 25 * 60;
+let pomoLeftSec = pomoFocusSec;
 let pomoHandle = null;
+let pomoBreakPrompt = null; // { minutes }
 
 function pomoFmt(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function pomoDefaultSec() {
+  return pomoPhase === "break" ? 5 * 60 : pomoFocusSec;
+}
+function pomoParseDuration(raw) {
+  const s = String(raw || "").trim().replace(/\s+/g, "");
+  if (!s) return null;
+  let sec = NaN;
+  if (s.includes(":")) {
+    const [mStr, sStr] = s.split(":");
+    const m = Number(mStr);
+    const r = Number(sStr);
+    if (!Number.isFinite(m) || !Number.isFinite(r) || m < 0 || r < 0 || r >= 60) return null;
+    sec = Math.round(m) * 60 + Math.round(r);
+  } else {
+    const m = Number(s);
+    if (!Number.isFinite(m) || m <= 0) return null;
+    sec = Math.round(m * 60);
+  }
+  if (!Number.isFinite(sec) || sec < 10) sec = 10;
+  if (sec > 180 * 60) sec = 180 * 60;
+  return sec;
+}
+function pomoSetDuration(raw) {
+  const sec = pomoParseDuration(raw);
+  if (sec === null) { pomoUpdateDom(); return false; }
+  pomoStop();
+  pomoPhase = "focus";
+  pomoFocusSec = sec;
+  pomoLeftSec = sec;
+  pomoUpdateDom();
+  return true;
+}
+function pomoShowBreakPrompt(minutes) {
+  pomoBreakPrompt = { minutes };
+  if (typeof document === "undefined" || !document.body) return;
+  let el = document.getElementById("pomoPromptCard");
+  if (el) el.remove();
+  el = document.createElement("div");
+  el.id = "pomoPromptCard";
+  el.className = "pomoPromptCard";
+  el.setAttribute("role", "alertdialog");
+  el.setAttribute("aria-live", "polite");
+  const iconHtml = typeof svgIcon === "function" ? svgIcon("hdr-fokus-break") : "☕";
+  el.innerHTML = `
+    <div class="pomoPromptIcon" aria-hidden="true">${iconHtml}</div>
+    <div class="pomoPromptBody">
+      <div class="pomoPromptTitle">Waktu fokus selesai</div>
+      <div class="pomoPromptMsg">Kamu sudah fokus selama <b>${minutes} menit</b>, istirahat 5 menit?</div>
+      <div class="pomoPromptActions">
+        <button type="button" class="pomoPromptBtn primary" data-pomo-prompt="break">Istirahat 5 menit</button>
+        <button type="button" class="pomoPromptBtn ghost" data-pomo-prompt="dismiss">Nanti dulu</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  el.querySelector('[data-pomo-prompt="break"]')?.addEventListener("click", () => pomoStartBreak());
+  el.querySelector('[data-pomo-prompt="dismiss"]')?.addEventListener("click", () => pomoDismissPrompt());
+}
+function pomoClosePromptEl() {
+  if (typeof document === "undefined") return;
+  const el = document.getElementById("pomoPromptCard");
+  if (!el) return;
+  el.classList.add("is-leaving");
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 200);
+}
+function pomoDismissPrompt() {
+  pomoBreakPrompt = null;
+  pomoClosePromptEl();
+  pomoPhase = "focus";
+  pomoLeftSec = pomoFocusSec;
+  pomoUpdateDom();
+}
+function pomoStartBreak() {
+  pomoBreakPrompt = null;
+  pomoClosePromptEl();
+  pomoStop();
+  pomoPhase = "break";
+  pomoLeftSec = 5 * 60;
+  pomoToggle();
 }
 function pomoUpdateDom() {
   const lbl = document.getElementById("pomoLabel");
   const btn = document.getElementById("pomoBtn");
   const floatBtn = document.getElementById("pomoFloatBtn");
   const floatTime = document.getElementById("pomoFloatTime");
+  const moreRow = document.getElementById("pomoMoreRow");
+  const moreTime = document.getElementById("pomoMoreTime");
+  const moreText = document.getElementById("pomoMoreText");
   const isBreak = pomoPhase === "break";
   const phaseTxt = isBreak ? "Istirahat" : "Fokus";
   const timeTxt = pomoFmt(pomoLeftSec);
-  const started = pomoActive || pomoLeftSec !== (isBreak ? 300 : 1500);
+  const started = pomoActive || pomoLeftSec !== pomoDefaultSec();
   const tipTxt = `${phaseTxt} (${timeTxt})${pomoActive ? " · klik jeda" : " · klik mulai"}`;
   const iconName = isBreak ? "hdr-fokus-break" : (pomoActive ? "hdr-fokus-active" : "hdr-fokus");
   if (lbl) {
@@ -1043,6 +1127,19 @@ function pomoUpdateDom() {
     }
   }
   if (floatTime) floatTime.textContent = timeTxt;
+  if (moreRow) {
+    moreRow.classList.toggle("active", pomoActive && !isBreak);
+    moreRow.classList.toggle("isBreak", pomoActive && isBreak);
+    const icoWrap = moreRow.querySelector(".quizMoreItemIcon");
+    if (icoWrap && typeof svgIcon === "function") icoWrap.innerHTML = svgIcon(iconName);
+  }
+  if (moreText) moreText.textContent = phaseTxt;
+  if (moreTime && !moreTime.querySelector("input")) {
+    moreTime.textContent = timeTxt;
+    moreTime.setAttribute("aria-label", `Ubah durasi ${phaseTxt.toLowerCase()} (${timeTxt})`);
+  }
+  const moreResetRow = document.getElementById("pomoMoreResetRow");
+  if (moreResetRow) moreResetRow.hidden = !started;
 }
 function pomoStop() {
   pomoActive = false;
@@ -1052,7 +1149,7 @@ function pomoStop() {
 function pomoReset() {
   pomoStop();
   pomoPhase = "focus";
-  pomoLeftSec = 25 * 60;
+  pomoLeftSec = pomoFocusSec;
   pomoUpdateDom();
 }
 function pomoToggle() {
@@ -1062,10 +1159,17 @@ function pomoToggle() {
     if (!pomoActive) return;
     pomoLeftSec = Math.max(0, pomoLeftSec - 1);
     if (pomoLeftSec === 0) {
-      pomoPhase = pomoPhase === "focus" ? "break" : "focus";
-      pomoLeftSec = pomoPhase === "break" ? 5 * 60 : 25 * 60;
-      pomoUpdateDom();
+      const finishedPhase = pomoPhase;
+      pomoStop();
       if (typeof playBeep === "function" && !isMuted) { try { playBeep(true); } catch {} }
+      if (finishedPhase === "focus") {
+        const mins = Math.max(1, Math.round(pomoFocusSec / 60));
+        pomoShowBreakPrompt(mins);
+      } else {
+        pomoPhase = "focus";
+        pomoLeftSec = pomoFocusSec;
+        pomoUpdateDom();
+      }
       return;
     }
     pomoUpdateDom();

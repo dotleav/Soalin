@@ -115,6 +115,27 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   font-size: 13px;
   font-weight: 600;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+@starting-style {
+  .busyToast {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busyToast {
+    transition: opacity 120ms ease;
+    transform: none;
+  }
+  @starting-style {
+    .busyToast {
+      opacity: 0;
+      transform: none;
+    }
+  }
 }
 
 /* Hamburger button */

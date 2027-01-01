@@ -5,7 +5,32 @@
 .mpBig { margin: 8px 0; font-size: 2.4rem; text-align: center; color: var(--accent); }
 .mpInput { width: 100%; box-sizing: border-box; padding: 12px; font-size: 1.1rem; border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--card-soft); color: var(--text); }
 .mpInput.mono { text-align: center; letter-spacing: 0.25em; text-transform: uppercase; }
-.mpPrimary, .mpSecondary, .mpDanger, .mpLinkBtn { padding: 12px; border-radius: var(--radius-md); font-weight: 700; cursor: pointer; border: none; font-size: 0.95rem; }
+.mpPrimary, .mpSecondary, .mpDanger, .mpLinkBtn {
+  padding: 12px; border-radius: var(--radius-md); font-weight: 700; cursor: pointer; border: none; font-size: 0.95rem;
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 150ms ease, background-color 180ms ease;
+}
+.mpPrimary:active:not(:disabled), .mpSecondary:active:not(:disabled), .mpDanger:active:not(:disabled), .mpExitBtn:active:not(:disabled), .mpCreateBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.mpCreateBtn {
+  transition: background-color 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 150ms ease;
+}
+.mpSlot {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-rows 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), opacity 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.mpSlot.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.mpSlotInner {
+  overflow: hidden;
+  min-height: 0;
+}
 .mpPrimary { background: var(--accent); color: #1a1030; }
 .mpSecondary { background: var(--card-soft); color: var(--text); border: 1px solid var(--border); }
 .mpDanger { background: transparent; color: var(--wrong-strong); border: 1px solid var(--wrong-strong); }
@@ -18,7 +43,10 @@
 .mpTopTitle { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mpTopSub { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .mpTopSub .mpCode { font-size: 1rem; letter-spacing: 0.2em; color: var(--accent); }
-.mpExitBtn { flex: none; padding: 8px 12px; border-radius: var(--radius-md); background: transparent; color: var(--muted); border: 1px solid var(--border); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.mpExitBtn {
+  flex: none; padding: 8px 12px; border-radius: var(--radius-md); background: transparent; color: var(--muted); border: 1px solid var(--border); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer;
+  transition: transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 160ms ease, color 160ms ease;
+}
 .mpExitBtn.danger { color: var(--wrong-strong); border-color: var(--wrong-strong); }
 .mpCode { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.3em; color: var(--accent); }
 .mpPlayers { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -34,20 +62,20 @@
 .mpCount { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--card-soft); }
 .mpRow { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border-light); }
 .mpFooter { display: flex; justify-content: center; margin-top: 4px; }
-.mpChip { background: var(--card-soft); color: var(--text); border: 1px solid var(--border); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.mpChip { background: var(--card-soft); color: var(--text); border: 1px solid var(--border); font: inherit; font-size: 0.8rem; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, transform 120ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+.mpChip:active { transform: scale(0.96); }
 .mpChip.on { background: var(--accent-soft); color: var(--text); font-weight: 700; }
 .mpOpt { position: relative; overflow: hidden; }
-.mpBar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); transition: width 0.4s ease; pointer-events: none; }
+.mpBar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-soft); transition: width 0.4s var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); pointer-events: none; }
 .mpOpt > .letter, .mpOpt > .optText, .mpOpt > .mpCount { position: relative; }
-.mpCount { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--card-soft); animation: mpPop 0.35s ease; }
-.option.picked { animation: mpPop 0.35s ease; }
+.mpCount { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--card-soft); animation: mpPop 260ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+.option.picked { animation: mpPop 260ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)); }
 .mpTimer { font-size: 1.5rem; font-weight: 700; text-align: center; color: var(--accent); }
 .mpTimerTrack { height: 8px; background: var(--card-soft); border-radius: 999px; overflow: hidden; }
 .mpTimerFill { height: 100%; background: var(--accent); transition: width 0.5s linear; }
 .qImg, .exImg { max-width: 100%; border-radius: var(--radius-sm); }
 @keyframes mpPop {
-  0% { transform: scale(0.92); opacity: 0.4; }
-  60% { transform: scale(1.05); }
+  0% { transform: scale(0.94); opacity: 0.6; }
   100% { transform: scale(1); opacity: 1; }
 }
 
@@ -61,3 +89,15 @@
 .mpTally > .letter { flex: none; }
 .mpTallyBar { position: relative; flex: 1; height: 10px; border-radius: 999px; background: var(--border-light); overflow: hidden; }
 .mpTallyBar .mpBar { border-radius: 999px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mpPrimary, .mpSecondary, .mpDanger, .mpLinkBtn, .mpExitBtn, .mpCreateBtn, .mpChip {
+    transition-duration: 120ms;
+    transition-property: opacity, color, background-color, border-color;
+  }
+  .mpPrimary:active:not(:disabled), .mpSecondary:active:not(:disabled), .mpDanger:active:not(:disabled), .mpExitBtn:active:not(:disabled), .mpCreateBtn:active:not(:disabled), .mpChip:active {
+    transform: none;
+  }
+  .mpSlot { transition: none; }
+  .mpCount, .option.picked { animation: none; }
+}

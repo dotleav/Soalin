@@ -123,9 +123,11 @@ body.lightv2 .option.correct .letter { color: #ffffff; }
 
 /* Warna mode (inline) hanya di stiker; antarmuka memakai aksen tema */
 body.darkv2 .cbtWrap, body.lightv2 .cbtWrap { --cbt: var(--accent) !important; --cbt-done: var(--correct) !important; }
-body.darkv2 .modeSticker, body.lightv2 .modeSticker, body.darkv2 .modeTile.active .modeSticker, body.lightv2 .modeTile.active .modeSticker { filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.18)); transform: none; }
+body.darkv2 .modeSticker, body.lightv2 .modeSticker { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.14)); }
+body.darkv2 .modeTile.active .modeSticker, body.lightv2 .modeTile.active .modeSticker { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.22)); }
 body.darkv2 .modeTile.active .modeCaption, body.lightv2 .modeTile.active .modeCaption { color: var(--accent); }
-body.darkv2 .modeBadge, body.lightv2 .modeBadge { background: var(--accent2); color: #2a1c00; border: 0; box-shadow: none; transform: none; font-weight: 800; }
+body.darkv2 .modeBadge, body.lightv2 .modeBadge { background: var(--accent2); color: #2a1c00; border: 0; box-shadow: none; font-weight: 800; transform: scale(0.94); }
+body.darkv2 .modeTile.active .modeBadge, body.lightv2 .modeTile.active .modeBadge { transform: translateY(-2px) scale(1.02); }
 
 /* Stiker hasil: sapaan visual sesuai skor, sekali muncul */
 body.darkv2 .resultSticker, body.lightv2 .resultSticker { display: block; width: 150px; height: auto; margin: 0 auto 6px; animation: v2pop 420ms ease-out 1; }

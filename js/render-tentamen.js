@@ -18,9 +18,11 @@ function renderTentamenSetup() {
 
   // Other Modes: tiap mode tampil sebagai stiker. Mode bertimer per soal (Tentamen)
   // diberi lencana "Tentamen" di pojok kanan atas. Bekicot & CBT bukan Tentamen.
-  let html = `<div class="quiz-fade-in">`;
+  const isFreshSetup = tentamenFadeKey !== "setup";
+  tentamenFadeKey = "setup";
+  let html = `<div class="${isFreshSetup ? "quiz-fade-in" : ""}">`;
   html += `<div>
-    <div class="sectionLabel v2hide">Pilih mode</div>
+    <div class="sectionLabel v2hide modeSectionLabel">Pilih mode</div>
     <div class="modeGrid">`;
   Object.keys(DIFFICULTY_CONFIG).forEach(d => {
     html += modeTileHtml(d, tentamenDifficulty === d);
@@ -30,13 +32,13 @@ function renderTentamenSetup() {
   html += `<div class="statsRow3">
     <div class="statBox2"><div class="val">${qCount}</div><div class="lbl">Soal</div></div>`;
   html += cbt
-    ? `<div class="statBox2"><div class="val" id="cbtStatTime">${cbtFmtDurasi(cbtTimeLimitSec)}</div><div class="lbl">Batas paket</div></div>
-       <div class="statBox2"><div class="val">Bebas</div><div class="lbl">Navigasi</div></div>`
-    : `<div class="statBox2"><div class="val">${timerLabel}</div><div class="lbl">Timer/soal</div></div>
-       <div class="statBox2"><div class="val">${estLabel}</div><div class="lbl">Estimasi</div></div>`;
+    ? `<div class="statBox2"><div class="val" id="cbtStatTime">${cbtFmtDurasi(cbtTimeLimitSec)}</div><div class="lbl" id="tentStat2Lbl">Batas paket</div></div>
+       <div class="statBox2"><div class="val" id="tentStat3Val">Bebas</div><div class="lbl" id="tentStat3Lbl">Navigasi</div></div>`
+    : `<div class="statBox2"><div class="val" id="cbtStatTime">${timerLabel}</div><div class="lbl" id="tentStat2Lbl">Timer/soal</div></div>
+       <div class="statBox2"><div class="val" id="tentStat3Val">${estLabel}</div><div class="lbl" id="tentStat3Lbl">Estimasi</div></div>`;
   html += `</div>`;
 
-  if (cbt) html += renderCbtTimeBar();
+  html += `<div class="cbtTimeSlot${cbt ? " is-open" : ""}" id="cbtTimeSlot"${cbt ? "" : ` aria-hidden="true" inert`}><div class="cbtTimeSlotInner">${renderCbtTimeBar()}</div></div>`;
   if (bookmarkedCount > 0) {
     html += `<div class="tentamenScopeRow">
       <button type="button" class="typeFilterChip${tentamenBookmarkedOnly ? " active" : ""}" id="tentamenBookmarkToggle" aria-pressed="${tentamenBookmarkedOnly}">
@@ -173,7 +175,9 @@ function renderTentamenResults() {
   const gradeColor = pct >= 80 ? "var(--correct)" : pct >= 60 ? "var(--accent)" : "var(--wrong)";
   const gradeLabel = pct >= 80 ? "Sangat Baik" : pct >= 60 ? "Cukup Baik" : "Perlu Belajar Lagi";
 
-  let html = `<div class="quiz-fade-in">`;
+  const isFreshResults = tentamenFadeKey !== "results";
+  tentamenFadeKey = "results";
+  let html = `<div class="${isFreshResults ? "quiz-fade-in resultStagger" : ""}">`;
 
   html += `
     <div class="scoreHero">
