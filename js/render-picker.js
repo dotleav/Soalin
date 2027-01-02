@@ -40,8 +40,8 @@ function renderSettingsCard() {
   const optShuf = typeof optShuffleOn !== "undefined" && optShuffleOn;
   const dailyTgt = typeof getStudyStreak === "function" ? getStudyStreak().target : 20;
   const appVer = (() => {
-    try { return (window.SoalinNative && typeof window.SoalinNative.versionName === "function") ? window.SoalinNative.versionName() : "1.5.5"; }
-    catch { return "1.5.5"; }
+    try { return (window.SoalinNative && typeof window.SoalinNative.versionName === "function") ? window.SoalinNative.versionName() : "1.5.6"; }
+    catch { return "1.5.6"; }
   })();
   return `
     <div class="settingsCard" id="settingsCard">
